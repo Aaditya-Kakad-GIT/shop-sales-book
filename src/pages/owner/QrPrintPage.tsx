@@ -29,12 +29,12 @@ export function QrPrintPage() {
           <p className="note">Print, cut and stick one on each table. Each code opens that table's menu.</p>
         </div>
         <div className="row">
-          <Link className="btn" to="/app/shop">Back</Link>
+          <Link className="btn" to="/app/menu">Back</Link>
           <button type="button" className="btn primary" onClick={() => window.print()} disabled={!codes.length}>Print</button>
         </div>
       </div>
-      {!shop.qr_ordering && <div className="banner no-print">Table ordering is switched off in Shop settings, so these codes will show a message instead of the menu.</div>}
-      {shop.table_count === 0 && <p className="empty">Set the number of tables in Shop settings first.</p>}
+      {!shop.qr_ordering && <div className="banner no-print">Table ordering is switched off (Menu tab → Table ordering), so these codes will show a message instead of the menu.</div>}
+      {shop.table_count === 0 && <p className="empty">Set the number of tables in the Menu tab first.</p>}
       <div className="qr-grid">
         {codes.map((c) => (
           <div className="qr-card" key={c.n}>

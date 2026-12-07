@@ -11,7 +11,6 @@ import { OwnerLayout } from './pages/owner/OwnerLayout'
 import { QrPrintPage } from './pages/owner/QrPrintPage'
 import { RecordPage } from './pages/owner/RecordPage'
 import { ReportsPage } from './pages/owner/ReportsPage'
-import { ShopPage } from './pages/owner/ShopPage'
 import { Setup } from './pages/Setup'
 import { SessionProvider, useSession } from './state/session'
 import { ShopProvider } from './state/shop'
@@ -58,7 +57,7 @@ export default function App() {
             <Route index element={<RecordPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="menu" element={<MenuPage />} />
-            <Route path="shop" element={<ShopPage />} />
+            <Route path="shop" element={<Navigate to="/app" replace />} />
             <Route path="qr" element={<QrPrintPage />} />
           </Route>
           <Route path="/admin" element={<AdminRoot />} />

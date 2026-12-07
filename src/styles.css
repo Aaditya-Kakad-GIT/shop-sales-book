@@ -440,3 +440,27 @@ main.page { padding-block: 20px 160px; }
 
 .show-sm { display: none; }
 @media (max-width: 600px) { .hide-sm { display: none; } .show-sm { display: block; } }
+
+/* iOS-style switch */
+input.switch {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0; cursor: pointer;
+  position: relative; width: 51px; height: 31px; border-radius: 999px; margin: 0;
+  background: var(--fill-strong); transition: background-color 200ms ease;
+}
+input.switch::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.16);
+  transition: transform 250ms var(--ease-sheet);
+}
+input.switch:checked { background: var(--accent); }
+input.switch:checked::before { transform: translateX(20px); }
+input.switch:disabled { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { input.switch::before { transition: none; } }
+
+/* tappable shop name in the header */
+.brand-btn { border: 0; background: none; padding: 0; text-align: left; color: inherit; display: grid; gap: 2px; min-width: 0; min-height: 44px; }
+.brand-btn h1 { display: flex; align-items: center; gap: 6px; }
+.brand-btn h1::after { content: '›'; font-size: 0.8em; color: var(--faint); font-weight: 600; transform: translateY(-1px); }
+
+.sheet:focus { outline: none; }
+.sheet:focus-visible { outline: none; }

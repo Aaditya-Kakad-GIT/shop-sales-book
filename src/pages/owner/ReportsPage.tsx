@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { DeliveryAppsSheet } from '../../components/ShopSettings'
 import { api } from '../../lib/api'
 import { addDays, fmtDay, fmtHour, istDay, money, plural, WEEKDAYS } from '../../lib/format'
 import { buildInsights } from '../../lib/insights'
@@ -12,6 +13,7 @@ export function ReportsPage() {
   const [fetched, setFetched] = useState<{ key: string; orders: Order[] } | null>(null)
   const [sortBy, setSortBy] = useState<'qty' | 'revenue'>('qty')
   const [showAll, setShowAll] = useState(false)
+  const [appsOpen, setAppsOpen] = useState(false)
   const today = istDay()
   const m = (n: number) => money(Math.round(n), shop.currency)
 
@@ -160,7 +162,10 @@ export function ReportsPage() {
 
             <div className="two">
               <section className="card">
-                <h2 className="section-title">Where orders came from</h2>
+                <div className="between">
+                  <h2 className="section-title">Where orders came from</h2>
+                  <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>
+                </div>
                 <div className="tscroll">
                 <table className="rtable">
                   <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">Commission</th><th className="r">You keep</th></tr></thead>
@@ -214,6 +219,7 @@ export function ReportsPage() {
           </>
         )
       })()}
+      {appsOpen && <DeliveryAppsSheet onClose={() => setAppsOpen(false)} />}
     </div>
   )
 }

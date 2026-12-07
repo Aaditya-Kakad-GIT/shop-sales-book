@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ItemPicker } from '../../components/ItemPicker'
+import { DeliveryAppsSheet } from '../../components/ShopSettings'
 import { api } from '../../lib/api'
 import { addDays, fmtDay, fmtTime, istDay, money, newId, plural } from '../../lib/format'
 import { channelFee, channelMarkup, describeLine, fromPrice, lineKey, lineTotal, needsChoice, orderTotal, priceForChannel } from '../../lib/pricing'
@@ -35,6 +36,7 @@ export function RecordPage() {
   const [olderDay, setOlderDay] = useState<Order[] | null>(null)
   const [confirmVoid, setConfirmVoid] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [appsOpen, setAppsOpen] = useState(false)
   const today = istDay()
   const m = (n: number) => money(n, shop.currency)
 
@@ -309,6 +311,12 @@ export function RecordPage() {
             </div>
           )}
           {markup > 0 && <p className="note">{channelName(cart.channel)} prices are {markup}% higher.</p>}
+          {isAppChannel(cart.channel) && !cart.locked && !channelFee(shop, cart.channel) && !markup && (
+            <div className="between note">
+              <span>{channelName(cart.channel)} commission isn't set, so reports can't show what you keep.</span>
+              <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>Set up</button>
+            </div>
+          )}
 
           <div className="cart-lines">
             {!cart.lines.length && (
@@ -340,6 +348,7 @@ export function RecordPage() {
         </div>
       </aside>
 
+      {appsOpen && isAppChannel(cart.channel) && <DeliveryAppsSheet focus={cart.channel} onClose={() => setAppsOpen(false)} />}
       {picker && (
         <ItemPicker item={picker} currency={shop.currency}
           addons={picker.addon_ids.map((id) => addonsById.get(id)).filter((a): a is Item => !!a && a.visible)}

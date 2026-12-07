@@ -214,8 +214,8 @@ export function Sheet({ title, onClose, children, className = '' }: { title: str
       paint()
       tween(1, m === 'fade' ? FADE_MS : 250)
     }
-    const first = panelRef.current?.querySelector<HTMLElement>('input, button:not([data-skip-focus]), select, textarea')
-    first?.focus({ preventScroll: true })
+    // focus the sheet itself (screen readers announce it) without popping a phone keyboard open
+    panelRef.current?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss() }
     window.addEventListener('keydown', onKey)
     // let the whole sheet be dragged when its content doesn't need to scroll
@@ -296,6 +296,7 @@ export function Sheet({ title, onClose, children, className = '' }: { title: str
           ref={panelRef}
           className={`sheet ${className}`}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-label={title}
           onPointerDown={onPointerDown}

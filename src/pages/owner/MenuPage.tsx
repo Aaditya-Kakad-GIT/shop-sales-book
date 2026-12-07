@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
+import { TableOrdering } from '../../components/ShopSettings'
 import { api } from '../../lib/api'
 import { money, newId } from '../../lib/format'
 import type { Item, Size } from '../../lib/types'
@@ -49,6 +50,8 @@ export function MenuPage() {
           <button type="button" className="btn primary" onClick={() => setEditing(blank(shop.id))}>Add item</button>
         </div>
       </div>
+
+      <TableOrdering />
 
       {!items.length && (
         <div className="card empty">

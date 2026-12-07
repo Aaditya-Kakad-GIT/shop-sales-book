@@ -14,7 +14,7 @@ Runs in the browser on the owner's phone. Nothing to install, no extra hardware 
 | Reports | Today, 7 days, 30 days, this month, all time. Best sellers (extras kept out of the ranking), extras, sales by day, busy hours, days of the week, channels with commission and what the shop keeps, cash vs UPI, CSV download |
 | Insights | Plain sentences such as "Tuesdays are your slowest day", "Cold coffee is picking up", "Delivery apps kept ₹1,541 in commission" and "3 menu items didn't sell at all". Each stays quiet until there's enough data |
 | Menu | Add, edit, hide, delete. Price changes affect new orders only |
-| Shop | Name, colour, table count, print QR codes, delivery-app commission and price markup |
+| Shop settings | No separate tab: tap the shop name for name, colour, address and account; table ordering and QR codes sit at the top of Menu; app commission is edited from Reports or the order pad |
 | Feedback loop | A feedback button on every owner screen, usage events (app opened, order saved, report viewed…) and an `/admin` page showing each shop's activity and all feedback |
 | Many shops, one backend | Every shop's data is separated by row-level security in Postgres. Tested in `tests/db.test.ts` |
 
@@ -29,7 +29,7 @@ npm run dev
 
 Open http://localhost:5173. With no Supabase keys the app runs in **demo mode**. It has a sample café with 10 weeks of orders, and everything stays in that browser. This is good for showing shops on your phone.
 
-To see a table order arrive live, open **Shop → See table 1's menu** in a new tab, place an order, then switch back.
+To see a table order arrive live, open **Menu → Table ordering → Preview** in a new tab, place an order, then switch back.
 
 ## Connect a real backend (Supabase, free tier)
 
@@ -63,8 +63,9 @@ Import the repo in Vercel and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KE
 1. Sign up with the owner's email (or yours, then add them as a member).
 2. Create the shop. Its web address becomes the table-menu link: `/s/<address>/t/<table>`.
 3. Enter the menu in **Menu**: sizes, flavours, extras.
-4. Set the number of tables and print the QR codes from **Shop**.
-5. Enter Zomato/Swiggy commission % in **Shop** so reports show what they keep.
+4. Set the number of tables and print the QR codes from **Menu → Table ordering**.
+5. Enter Zomato/Swiggy commission % from **Reports → App commission** (the order pad also offers it when an app isn't set up) so reports show what they keep.
+6. Shop name, colour, web address, switching shops and signing out: tap the shop name at the top.
 
 ## How it's built
 
