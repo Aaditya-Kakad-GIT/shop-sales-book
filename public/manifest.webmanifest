@@ -1,0 +1,9 @@
+{
+  "name": "Shop Sales Book",
+  "short_name": "Sales Book",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#edf2f0",
+  "theme_color": "#0e6a5b",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
