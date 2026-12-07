@@ -54,6 +54,15 @@ select s.id, u.id, 'staff' from public.shops s, auth.users u
 where s.slug = 'their-shop' and u.email = 'staff@example.com';
 ```
 
+## Live demo (GitHub Pages)
+
+Every push to `main` rebuilds and publishes the app with GitHub Actions (`.github/workflows/deploy.yml`).
+With no Supabase secrets set, the hosted site runs in demo mode: each visitor gets their own sample café in their browser.
+To point it at your real backend, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as repository secrets
+(Settings → Secrets and variables → Actions) and re-run the workflow.
+
+Build the Pages version locally with `BASE_PATH=/shop-sales-book/ npm run build:pages`.
+
 ## Deploy (Vercel, free)
 
 Import the repo in Vercel and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables. `vercel.json` already sends every path to the app, so `/s/<shop>/t/<table>` QR links work.

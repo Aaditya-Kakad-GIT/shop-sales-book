@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { resetDemo } from '../lib/api/demo'
 import { slugify } from '../lib/format'
 import type { AppChannel, Shop } from '../lib/types'
+import { appUrl } from '../lib/url'
 import { useSession } from '../state/session'
 import { useShop } from '../state/shop'
 import { Sheet, useSheetDismiss } from './Sheet'
@@ -139,7 +140,7 @@ export function TableOrdering() {
   const { shop } = useShop()
   const { save, busy } = useSaveShop()
   const setTables = (n: number) => void save({ table_count: Math.max(0, Math.min(200, n)) }).catch(() => {})
-  const preview = `/s/${shop.slug}/t/1`
+  const preview = appUrl(`/s/${shop.slug}/t/1`)
 
   return (
     <section className="group">

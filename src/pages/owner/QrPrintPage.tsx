@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { appUrl } from '../../lib/url'
 import { useShop } from '../../state/shop'
 
 /** One printable card per table. Each QR opens that table's menu. */
@@ -13,7 +14,7 @@ export function QrPrintPage() {
     const tables = Array.from({ length: shop.table_count }, (_, i) => i + 1)
     void Promise.all(
       tables.map(async (n) => {
-        const url = `${location.origin}/s/${shop.slug}/t/${n}`
+        const url = appUrl(`/s/${shop.slug}/t/${n}`)
         const img = await QRCode.toDataURL(url, { width: 480, margin: 1, errorCorrectionLevel: 'M' })
         return { n, url, img }
       }),

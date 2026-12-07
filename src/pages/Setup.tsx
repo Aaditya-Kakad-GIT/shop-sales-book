@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { slugify } from '../lib/format'
+import { appUrl } from '../lib/url'
 import { useSession } from '../state/session'
 
 /** First run after sign-up: name the shop and pick the address its table menus live at. */
@@ -48,7 +49,7 @@ export function Setup() {
         <div className="field">
           <label htmlFor="st-slug">Web address for table menus</label>
           <input id="st-slug" className="input" maxLength={40} value={touched ? slug : s} onChange={(e) => { setTouched(true); setSlug(e.target.value) }} />
-          <span className="note">Customers' menus will be at {location.host}/s/{s || '…'}</span>
+          <span className="note">Customers' menus will be at {appUrl(`/s/${s || '…'}`).replace(/^https?:\/\//, '')}</span>
         </div>
         <p className="form-err" role="alert">{err}</p>
         <button type="submit" className="btn primary block" disabled={busy}>Create shop</button>

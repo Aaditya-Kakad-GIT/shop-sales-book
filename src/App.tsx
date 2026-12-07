@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { api } from './lib/api'
 import type { Shop } from './lib/types'
+import { BASE } from './lib/url'
 import { Admin } from './pages/Admin'
 import { CustomerMenu } from './pages/customer/CustomerMenu'
 import { OrderStatus } from './pages/customer/OrderStatus'
@@ -47,7 +48,7 @@ function AdminRoot() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={BASE || undefined}>
       <SessionProvider>
         <Routes>
           <Route path="/" element={<Navigate to="/app" replace />} />
@@ -63,7 +64,7 @@ export default function App() {
           <Route path="/admin" element={<AdminRoot />} />
           <Route path="/s/:slug/t/:table" element={<CustomerMenu />} />
           <Route path="/s/:slug/order/:id" element={<OrderStatus />} />
-          <Route path="*" element={<div className="center-page"><div className="card empty">Page not found. <a href="/app">Go to your shop</a></div></div>} />
+          <Route path="*" element={<div className="center-page"><div className="card empty">Page not found. <Link to="/app">Go to your shop</Link></div></div>} />
         </Routes>
       </SessionProvider>
     </BrowserRouter>
