@@ -57,8 +57,9 @@ export function MenuPage() {
       )}
 
       {groups.map(([section, list]) => (
-        <section key={section} className="card">
-          <h3 className="eyebrow">{section}</h3>
+        <section key={section} className="group">
+          <h3 className="group-header"><span>{section}</span><span>{list.length}</span></h3>
+          <div className="list">
           {list.map((it) => (
             <div key={it.id} className={`mrow ${it.visible ? '' : 'hidden'}`}>
               <div className="grow">
@@ -78,13 +79,14 @@ export function MenuPage() {
               </div>
             </div>
           ))}
+          </div>
         </section>
       ))}
 
       {addons.length > 0 && (
-        <section className="card">
-          <h3 className="eyebrow">Extras (add-ons)</h3>
-          <p className="note">Charged on top of an item. Reports count them separately from your best sellers.</p>
+        <section className="group">
+          <h3 className="group-header">Extras (add-ons)</h3>
+          <div className="list">
           {addons.map((it) => (
             <div key={it.id} className={`mrow ${it.visible ? '' : 'hidden'}`}>
               <div className="grow">
@@ -97,6 +99,8 @@ export function MenuPage() {
               </div>
             </div>
           ))}
+          </div>
+          <p className="note" style={{ padding: '6px 16px 0' }}>Charged on top of an item. Reports count them separately from your best sellers.</p>
         </section>
       )}
 

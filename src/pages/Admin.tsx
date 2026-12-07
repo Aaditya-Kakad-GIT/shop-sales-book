@@ -31,42 +31,38 @@ export function Admin() {
       </div>
       {err && <div className="banner">{err === 'admins only' ? 'This page is for platform admins only.' : err}</div>}
       {stats && (
-        <section className="card" style={{ overflowX: 'auto' }}>
-          <p className="note">A shop that is really using it records orders every day. Watch "days active" and when the last order came in.</p>
-          <table className="rtable">
-            <thead>
-              <tr>
-                <th>Shop</th><th className="r">Orders today</th><th className="r">Orders, 7 days</th>
-                <th className="r">Days active of 7</th><th>Last order</th><th className="r">App use, 7 days</th><th className="r">Feedback</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.map((s) => (
-                <tr key={s.shop_id}>
-                  <td><b>{s.name}</b><div className="note">/s/{s.slug}</div></td>
-                  <td className="r num">{s.orders_today}</td>
-                  <td className="r num">{s.orders_7d}</td>
-                  <td className="r num"><span className={`pill ${s.active_days_7d >= 5 ? 'good' : s.active_days_7d >= 2 ? 'warn' : 'bad'}`}>{s.active_days_7d}</span></td>
-                  <td>{when(s.last_order_at)}</td>
-                  <td className="r num">{s.events_7d}</td>
-                  <td className="r num">{s.feedback_count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <section className="group">
+          <h2 className="group-header"><span>Shops</span><span>{stats.length}</span></h2>
+          <div className="list">
+            {stats.map((s) => (
+              <div key={s.shop_id} className="list-row">
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <b>{s.name}</b>
+                    <span className={`pill ${s.active_days_7d >= 5 ? 'good' : s.active_days_7d >= 2 ? 'warn' : 'bad'}`}>{s.active_days_7d} of 7 days active</span>
+                  </div>
+                  <span className="note">/s/{s.slug} · last order {when(s.last_order_at)}</span>
+                  <span className="note num">
+                    {s.orders_today} today · {s.orders_7d} in 7 days · {s.events_7d} app uses · {s.feedback_count} feedback
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="note" style={{ padding: '6px 16px 0' }}>A shop that is really using it records orders every day. Watch days active and when the last order came in.</p>
         </section>
       )}
-      <section className="card">
-        <h2 className="section-title">Feedback</h2>
-        {!feedback.length && <p className="empty">No feedback yet.</p>}
-        {feedback.map((f) => (
-          <div key={f.id} className="mrow">
-            <div>
+      <section className="group">
+        <h2 className="group-header"><span>Feedback</span><span>{feedback.length}</span></h2>
+        <div className="list">
+          {!feedback.length && <p className="empty">No feedback yet.</p>}
+          {feedback.map((f) => (
+            <div key={f.id} className="list-row" style={{ gridTemplateColumns: '1fr' }}>
               <div className="note">{names.get(f.shop_id) ?? 'Shop'} · {f.page ?? ''} · {istDay(new Date(f.created_at))}</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{f.message}</div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </section>
     </main>
   )

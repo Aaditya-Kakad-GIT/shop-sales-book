@@ -93,47 +93,47 @@ export function CustomerMenu() {
   }
 
   return (
-    <div style={{ paddingBottom: 110 }}>
-      <header className="cust-head">
-        <div className="wrap" style={{ padding: 0 }}>
+    <div style={{ paddingBottom: 120 }}>
+      <main className="wrap stack" style={{ maxWidth: 680 }}>
+        <header className="cust-hero">
           <h1>{menu.shop.name}</h1>
-          <div style={{ opacity: 0.9 }}>{validTable ? `Table ${tableNo}` : 'Menu'}</div>
-        </div>
-      </header>
-      <main className="wrap stack" style={{ paddingTop: 16 }}>
+          <span className="where">{validTable ? `Table ${tableNo}` : 'Menu'}</span>
+        </header>
         {!menu.shop.qr_ordering && <div className="banner">Ordering from the table is off right now. Please order at the counter.</div>}
         {menu.shop.qr_ordering && !validTable && <div className="banner">This code doesn't match a table. Please ask at the counter.</div>}
         {!items.length && <div className="card empty">The menu is being updated. Please order at the counter.</div>}
         {sections.map(([section, list]) => (
-          <section key={section} className="card">
-            <h2 className="eyebrow">{section}</h2>
+          <section key={section} className="group">
+            <h2 className="group-header">{section}</h2>
+            <div className="list">
             {list.map((it) => {
               const inCart = lines.filter((l) => l.item_id === it.id).reduce((s, l) => s + l.qty, 0)
               return (
                 <div className="cust-item" key={it.id}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{it.name}</div>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <div className="headline">{it.name}</div>
                     <div className="note num">
                       {it.sizes.length ? it.sizes.map((s) => `${s.name} ${m(s.price)}`).join(' · ') : m(fromPrice(it))}
                     </div>
                     {it.flavours.length > 0 && <div className="note">{it.flavours.join(' · ')}</div>}
                   </div>
                   {canOrder && (
-                    <button type="button" className={`btn ${inCart ? 'primary' : ''}`} onClick={() => tap(it)} aria-label={`Add ${it.name}`}>
+                    <button type="button" className={`btn small ${inCart ? 'primary' : ''}`} style={{ minWidth: 76 }} onClick={() => tap(it)} aria-label={`Add ${it.name}`}>
                       {inCart ? `${inCart} added` : 'Add'}
                     </button>
                   )}
                 </div>
               )
             })}
+            </div>
           </section>
         ))}
       </main>
 
       {canOrder && count > 0 && (
         <div className="cust-bar">
-          <div className="wrap" style={{ padding: 0 }}>
-            <button type="button" className="btn primary block" style={{ minHeight: 52, fontSize: '1.05rem' }} onClick={() => setCheckout(true)}>
+          <div className="wrap" style={{ padding: 0, maxWidth: 680 }}>
+            <button type="button" className="btn primary block" style={{ minHeight: 52, fontSize: '1.0625rem' }} onClick={() => setCheckout(true)}>
               View order · {plural(count, 'item')} · <span className="num">{m(total)}</span>
             </button>
           </div>
@@ -171,7 +171,7 @@ export function CustomerMenu() {
             <label htmlFor="c-name">Your name</label>
             <input id="c-name" className="input" maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="So we can call you" />
           </div>
-          <div className="banner" style={{ background: 'var(--surface-2)' }}>
+          <div className="banner quiet">
             <span>Pay at the counter, by cash or UPI, when your order is ready.</span>
           </div>
           <p className="form-err" role="alert">{err}</p>

@@ -87,14 +87,6 @@ export function ReportsPage() {
         const order = [1, 2, 3, 4, 5, 6, 0]
         return (
           <>
-            {insights.length > 0 && (
-              <section className="insights" aria-label="What stands out">
-                {insights.map((i) => (
-                  <div key={i.id} className={`insight ${i.tone}`}><p>{i.text}</p></div>
-                ))}
-              </section>
-            )}
-
             <div className="kpis">
               <Kpi label="Sales" value={m(cur.revenue)} prev={prev?.revenue} cur={cur.revenue} />
               <Kpi label="Orders" value={cur.orders.toLocaleString('en-IN')} prev={prev?.orders} cur={cur.orders} />
@@ -113,7 +105,7 @@ export function ReportsPage() {
                     </div>
                   ))}
                 </div>
-                {cur.daily.length > 10 && <div className="between note"><span>{fmtDay(cur.from)}</span><span>{fmtDay(cur.to)}</span></div>}
+                {cur.daily.length > 10 && <div className="chart-foot"><span>{fmtDay(cur.from)}</span><span>{fmtDay(cur.to)}</span></div>}
               </section>
             )}
 
@@ -171,14 +163,14 @@ export function ReportsPage() {
                 <h2 className="section-title">Where orders came from</h2>
                 <div className="tscroll">
                 <table className="rtable">
-                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r">Commission</th><th className="r">You keep</th></tr></thead>
+                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">Commission</th><th className="r">You keep</th></tr></thead>
                   <tbody>
                     {cur.channels.map((c) => (
                       <tr key={c.channel}>
-                        <td>{channelName(c.channel)}</td>
+                        <td>{channelName(c.channel)}{c.commission > 0 && <div className="note show-sm num">−{m(c.commission)} fee</div>}</td>
                         <td className="r num">{c.orders}</td>
                         <td className="r num">{m(c.revenue)}</td>
-                        <td className="r num">{c.commission ? m(c.commission) : '—'}</td>
+                        <td className="r num hide-sm">{c.commission ? m(c.commission) : '—'}</td>
                         <td className="r num">{m(c.net)}</td>
                       </tr>
                     ))}
@@ -199,12 +191,26 @@ export function ReportsPage() {
                 </table>
                 {cur.addons.length > 0 && (
                   <>
-                    <h2 className="section-title" style={{ marginTop: 16 }}>Extras</h2>
+                    <h2 className="section-title" style={{ marginTop: 20 }}>Extras</h2>
                     <RankTable rows={cur.addons} by="qty" m={m} />
                   </>
                 )}
               </section>
             </div>
+
+            {insights.length > 0 && (
+              <section className="group" aria-labelledby="insights-h">
+                <h2 id="insights-h" className="group-header">What stands out</h2>
+                <div className="list">
+                  {insights.map((i) => (
+                    <div key={i.id} className={`list-row insight ${i.tone}`}>
+                      <span className="dot" aria-hidden="true" />
+                      <p>{i.text}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         )
       })()}
@@ -217,10 +223,12 @@ function Kpi({ label, value, prev, cur }: { label: string; value: string; prev?:
   return (
     <div className="kpi">
       <span>{label}</span>
-      <b>{value}</b>
-      {ch != null && Math.abs(ch) >= 1 && (
-        <span className={`pill ${ch > 0 ? 'good' : 'bad'}`}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch)}%</span>
-      )}
+      <div className="kpi-value">
+        <b>{value}</b>
+        {ch != null && Math.abs(ch) >= 1 && (
+          <span className={`pill ${ch > 0 ? 'good' : 'bad'}`}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch)}%</span>
+        )}
+      </div>
     </div>
   )
 }

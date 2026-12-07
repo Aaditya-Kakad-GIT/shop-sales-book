@@ -33,14 +33,12 @@ export function OrderStatus() {
   const paid = o.payment_status === 'paid'
 
   return (
-    <div>
-      <header className="cust-head">
-        <div className="wrap" style={{ padding: 0 }}>
+    <div style={{ paddingBottom: 40 }}>
+      <main className="wrap stack" style={{ maxWidth: 560 }}>
+        <header className="cust-hero">
           <h1>{o.shop.name}</h1>
-          <div style={{ opacity: 0.9 }}>Table {o.table_no}</div>
-        </div>
-      </header>
-      <main className="wrap stack" style={{ paddingTop: 16, maxWidth: 560 }}>
+          <span className="where">Table {o.table_no}</span>
+        </header>
         <section className="card stack" style={{ gap: 10, textAlign: 'center' }}>
           {o.status === 'void' ? (
             <>
@@ -50,9 +48,9 @@ export function OrderStatus() {
           ) : (
             <>
               <div className="eyebrow">Order number</div>
-              <div className="page-title num" style={{ fontSize: '3rem' }}>#{o.day_no}</div>
-              <p style={{ margin: 0 }}>
-                {paid ? 'Paid. Thank you!' : <>Pay <b className="num">{m(o.total)}</b> at the counter.</>}
+              <div className="receipt-no">#{o.day_no}</div>
+              <p className="headline">
+                {paid ? <span style={{ color: 'var(--good)' }}>Paid. Thank you!</span> : <>Pay <span className="num">{m(o.total)}</span> at the counter</>}
               </p>
               <p className="note">{o.seen ? 'The shop has your order.' : 'Sent to the shop.'} Placed at {fmtTime(o.created_at)}.</p>
             </>

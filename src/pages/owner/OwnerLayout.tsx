@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { FeedbackButton } from '../../components/FeedbackButton'
 import { OrderAlert } from '../../components/OrderAlert'
 import { api } from '../../lib/api'
@@ -7,28 +7,30 @@ import { useShop } from '../../state/shop'
 
 export function OwnerLayout() {
   const { shop, orders, online } = useShop()
+  const loc = useLocation()
   const today = istDay()
   const todays = orders.filter((o) => o.day === today && o.status === 'placed')
   const takings = todays.reduce((s, o) => s + o.total, 0)
   const unsynced = orders.filter((o) => o.unsynced).length
+  const onOrders = loc.pathname === '/app' || loc.pathname === '/app/'
 
   return (
-    <>
-      <header className="top no-print">
+    <div className={onOrders ? 'has-drawer' : ''}>
+      <header className="top material no-print">
         <div className="wrap">
           <div className="top-row">
             <div className="brand">
-              <small>{api.mode === 'demo' ? 'Demo · data stays on this phone' : 'Shop Sales Book'}</small>
-              <h1>{shop.name}</h1>
+              <span className="caption">{api.mode === 'demo' ? 'Demo · data stays on this device' : 'Shop Sales Book'}</span>
+              <h1 className="display">{shop.name}</h1>
             </div>
-            <div className="today-chip" aria-label="Today's sales">
-              <span>Today</span>
-              <b>{money(takings, shop.currency)}</b>
+            <div className="today" aria-label="Today's sales">
+              <span className="caption">Today</span>
+              <b className="num">{money(takings, shop.currency)}</b>
             </div>
           </div>
           {(!online || unsynced > 0) && (
-            <div className="status-strip" role="status" style={{ marginBottom: 8 }}>
-              {!online ? 'Offline. Keep taking orders; they will be sent when the internet is back.' : 'Sending saved orders…'}
+            <div className="status-strip" role="status">
+              <span>{!online ? 'Offline. Keep taking orders; they will be sent when the internet is back.' : 'Sending saved orders…'}</span>
               {unsynced > 0 && <b>{plural(unsynced, 'order')} waiting to send</b>}
             </div>
           )}
@@ -45,6 +47,6 @@ export function OwnerLayout() {
       </main>
       <OrderAlert />
       <FeedbackButton />
-    </>
+    </div>
   )
 }

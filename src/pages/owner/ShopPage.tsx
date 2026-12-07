@@ -59,8 +59,9 @@ export function ShopPage() {
     <div className="stack" style={{ maxWidth: 760 }}>
       <h2 className="page-title">Shop</h2>
 
-      <section className="card stack">
-        <h3 className="section-title">Shop details</h3>
+      <section className="group">
+        <h3 className="group-header">Shop details</h3>
+        <div className="card stack" style={{ gap: 14 }}>
         <div className="field">
           <label htmlFor="s-name">Shop name</label>
           <input id="s-name" className="input" maxLength={60} value={f.name} onChange={(e) => set('name', e.target.value)} />
@@ -83,10 +84,12 @@ export function ShopPage() {
             <input id="s-cur" className="input" maxLength={4} value={f.currency} onChange={(e) => set('currency', e.target.value)} />
           </div>
         </div>
+        </div>
       </section>
 
-      <section className="card stack">
-        <h3 className="section-title">Table ordering</h3>
+      <section className="group">
+        <h3 className="group-header">Table ordering</h3>
+        <div className="card stack" style={{ gap: 14 }}>
         <label className="check"><input type="checkbox" checked={f.qr_ordering} onChange={(e) => set('qr_ordering', e.target.checked)} /> Customers can order by scanning the QR code on their table</label>
         <div className="field" style={{ width: 160 }}>
           <label htmlFor="s-tables">Number of tables</label>
@@ -97,10 +100,12 @@ export function ShopPage() {
           <a className="btn ghost" href={customerUrl} target="_blank" rel="noreferrer">See table 1's menu</a>
         </div>
         {api.mode === 'demo' && <p className="note">Demo mode: open the table menu in another tab of this browser and place an order to see the alert here.</p>}
+        </div>
       </section>
 
-      <section className="card stack">
-        <h3 className="section-title">Delivery apps</h3>
+      <section className="group">
+        <h3 className="group-header">Delivery apps</h3>
+        <div className="card stack" style={{ gap: 14 }}>
         <p className="note">Reports use these to show what the shop actually keeps. If your prices on an app are higher than at the counter, put the difference in percent.</p>
         {([['Zomato', 'zf', 'zm'], ['Swiggy', 'sf', 'sm']] as const).map(([label, fee, mk]) => (
           <div className="stack" style={{ gap: 6 }} key={label}>
@@ -117,13 +122,15 @@ export function ShopPage() {
             </div>
           </div>
         ))}
+        </div>
       </section>
 
       <p className="form-err" role="alert">{err}</p>
       <div><button type="button" className="btn primary" onClick={() => void save()} disabled={busy}>Save shop details</button></div>
 
-      <section className="card stack">
-        <h3 className="section-title">Account</h3>
+      <section className="group">
+        <h3 className="group-header">Account</h3>
+        <div className="card stack" style={{ gap: 14 }}>
         {api.mode === 'supabase' && <p className="note">Signed in as {session?.email}</p>}
         {shops.length > 1 && (
           <div className="field" style={{ maxWidth: 320 }}>
@@ -141,6 +148,7 @@ export function ShopPage() {
           ) : (
             <button type="button" className="btn" onClick={() => { resetDemo(); location.reload() }}>Reset demo data</button>
           )}
+        </div>
         </div>
       </section>
     </div>

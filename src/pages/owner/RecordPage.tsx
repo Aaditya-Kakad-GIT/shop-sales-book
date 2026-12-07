@@ -195,19 +195,24 @@ export function RecordPage() {
     <div className="rec-layout">
       <div className="stack">
         {pending.length > 0 && (
-          <div className="card stack" style={{ gap: 6, borderLeft: '4px solid var(--hi)' }}>
-            <div className="between"><h2 className="section-title">Waiting for payment</h2><span className="pill warn">{pending.length}</span></div>
-            {pending.map((o) => (
-              <div key={o.id} className="between" style={{ paddingBlock: 4 }}>
-                <span>#{o.day_no} · {o.table_no ? `Table ${o.table_no}` : channelName(o.channel)} · {o.customer_name ?? ''} {o.day !== today && <span className="pill">{fmtDay(o.day)}</span>}</span>
-                <span className="row">
-                  <b className="num">{m(o.total)}</b>
-                  <button type="button" className="btn small" onClick={() => void markPaid(o, 'cash')}>Cash</button>
-                  <button type="button" className="btn small" onClick={() => void markPaid(o, 'upi')}>UPI</button>
-                </span>
-              </div>
-            ))}
-          </div>
+          <section className="group">
+            <h2 className="group-header"><span>Waiting for payment</span><span className="pill warn">{pending.length}</span></h2>
+            <div className="list">
+              {pending.map((o) => (
+                <div key={o.id} className="list-row">
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <span style={{ fontWeight: 600 }}>{o.table_no ? `Table ${o.table_no}` : channelName(o.channel)}{o.customer_name ? ` · ${o.customer_name}` : ''}</span>
+                    <span className="note">#{o.day_no} · {fmtTime(o.created_at)}{o.day !== today ? ` · ${fmtDay(o.day)}` : ''}</span>
+                  </div>
+                  <span className="row" style={{ flexWrap: 'nowrap' }}>
+                    <b className="num">{m(o.total)}</b>
+                    <button type="button" className="btn small" onClick={() => void markPaid(o, 'cash')}>Cash</button>
+                    <button type="button" className="btn small" onClick={() => void markPaid(o, 'upi')}>UPI</button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {menu.length > 8 && (
@@ -228,8 +233,8 @@ export function RecordPage() {
         ))}
         {search && !sections.length && <p className="empty">Nothing on the menu matches “{search}”.</p>}
 
-        <section className="card">
-          <div className="between" style={{ marginBottom: 6 }}>
+        <section className="group">
+          <div className="daybar">
             <div className="stepper">
               <button type="button" onClick={() => setDay(addDays(day, -1))} aria-label="Previous day">‹</button>
               <div className="label">{day === today ? 'Today' : fmtDay(day)}</div>
@@ -240,15 +245,15 @@ export function RecordPage() {
               <b className="num">{m(dayOrders.filter((o) => o.status === 'placed').reduce((s, o) => s + o.total, 0))}</b>
             </span>
           </div>
-          <div className="orders">
+          <div className="list">
             {!ordersReady && <p className="empty">Loading orders…</p>}
             {ordersReady && !dayOrders.length && <p className="empty">No orders {day === today ? 'yet today' : 'on this day'}.</p>}
             {dayOrders.map((o) => (
               <div key={o.id} className={`orow ${o.status === 'void' ? 'void' : ''}`}>
                 <span className="no">#{o.day_no ?? '…'}</span>
                 <div className="what">
-                  <div className="row" style={{ gap: 6 }}>
-                    <span className="muted">{fmtTime(o.created_at)}</span>
+                  <div className="meta">
+                    <span>{fmtTime(o.created_at)}</span>
                     <span className="pill accent">{channelName(o.channel)}{o.table_no ? ` · T${o.table_no}` : ''}{o.ref ? ` · ${o.ref}` : ''}</span>
                     {o.payment_status === 'pending' && o.status === 'placed' && <span className="pill warn">Unpaid</span>}
                     {o.payment_status === 'paid' && !isAppChannel(o.channel) && <span className="pill">{o.payment_method === 'upi' ? 'UPI' : 'Cash'}</span>}
@@ -271,15 +276,14 @@ export function RecordPage() {
         </section>
       </div>
 
-      <aside className={`cart card drawer ${open ? 'open' : ''}`} aria-label="Current order">
+      <aside className={`cart drawer ${open ? 'open' : ''}`} aria-label="Current order">
         <div className="cart-head">
-          <button type="button" className="grow" style={{ border: 0, background: 'transparent', padding: 0, textAlign: 'left' }}
-            onClick={() => setOpen(!open)} aria-expanded={open}>
-            <b style={{ fontFamily: 'var(--f-display)', fontSize: '1.05rem' }}>{editing ? `Editing order #${editing.day_no ?? ''}` : 'New order'}</b>
-            <div className="muted" style={{ fontSize: '0.85rem' }}>{count ? plural(count, 'item') : 'Tap items to add them'}</div>
+          <button type="button" className="toggle grow" onClick={() => setOpen(!open)} aria-expanded={open}>
+            <b className="headline">{editing ? `Editing order #${editing.day_no ?? ''}` : 'New order'}</b>
+            <div className="note">{count ? plural(count, 'item') : 'Tap items to add them'}</div>
           </button>
           <b className="num cart-total">{m(total)}</b>
-          <button type="button" className="btn primary" disabled={!cart.lines.length || saving} onClick={() => void save()}>
+          <button type="button" className="btn primary" style={{ minWidth: 84 }} disabled={!cart.lines.length || saving} onClick={() => void save()}>
             {editing ? 'Update' : 'Save'}
           </button>
         </div>
@@ -311,7 +315,7 @@ export function RecordPage() {
               <div className="empty" style={{ padding: 14 }}>
                 {lastCounter ? (
                   <button type="button" className="btn" onClick={() => repeat(lastCounter)}>Repeat last order (#{lastCounter.day_no ?? '…'} · {m(lastCounter.total)})</button>
-                ) : 'Tap items on the left to start an order.'}
+                ) : 'Tap items to start an order.'}
               </div>
             )}
             {priced.map((l, i) => (

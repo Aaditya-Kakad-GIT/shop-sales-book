@@ -20,7 +20,7 @@ export function OrderAlert() {
     <Sheet title="New table order" onClose={() => void ack(false)} className="alert-sheet">
       <div className="between">
         <div>
-          <div className="eyebrow">New table order{alerts.length > 1 ? ` · ${alerts.length - 1} more waiting` : ''}</div>
+          <div className="eyebrow alert-tag">New table order{alerts.length > 1 ? ` · ${alerts.length - 1} more waiting` : ''}</div>
           <h2>Table {o.table_no} · {o.customer_name}</h2>
         </div>
         <span className="pill warn">#{o.day_no} · {fmtTime(o.created_at)}</span>
@@ -39,9 +39,9 @@ export function OrderAlert() {
         <b className="num cart-total">{m(o.total)}</b>
       </div>
       <div className="row">
-        <button type="button" className="btn grow" onClick={() => void ack(false)}>Got it, payment later</button>
+        <button type="button" className="btn grow" style={{ minHeight: 50 }} onClick={() => void ack(false)}>Got it, payment later</button>
         {o.payment_status === 'pending' && (
-          <button type="button" className="btn primary grow" onClick={() => void ack(true)}>Got it, paid</button>
+          <button type="button" className="btn primary grow" style={{ minHeight: 50 }} onClick={() => void ack(true)}>Got it, paid</button>
         )}
       </div>
     </Sheet>
