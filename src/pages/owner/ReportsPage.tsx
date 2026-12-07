@@ -111,6 +111,7 @@ export function ReportsPage() {
               </section>
             )}
 
+            {/* Best sellers is the tallest card, so the column beside it carries busy hours and payments. */}
             <div className="two">
               <section className="card">
                 <div className="between" style={{ marginBottom: 6 }}>
@@ -126,7 +127,6 @@ export function ReportsPage() {
                 )}
                 <p className="note" style={{ marginTop: 6 }}>Extras are listed separately so they don't crowd this list.</p>
               </section>
-
               <div className="stack">
                 <section className="card">
                   <h2 className="section-title">Busy hours</h2>
@@ -143,24 +143,29 @@ export function ReportsPage() {
                     })}
                   </div>
                 </section>
-                {cur.dayCount >= 14 && (
-                  <section className="card">
-                    <h2 className="section-title">Days of the week</h2>
-                    <p className="note">Average sales on each day</p>
-                    <div className="cols" role="img" aria-label="Average sales by weekday">
-                      {order.map((d) => (
-                        <div className="col" key={d} title={`${WEEKDAYS[d]}: ${m(wdAvg[d])} on average`}>
-                          <div className={`bar ${wdAvg[d] === wdMax ? 'top' : ''}`} style={{ height: `${(wdAvg[d] / wdMax) * 100}%` }} />
-                          <small>{WEEKDAYS[d].slice(0, 3)}</small>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                )}
+                <section className="card">
+                  <h2 className="section-title">Payments at the shop</h2>
+                  <p className="note">Counter, table and phone orders (delivery apps pay you separately)</p>
+                  <table className="rtable">
+                    <thead><tr><th>Paid by</th><th className="r">Orders</th><th className="r">Amount</th></tr></thead>
+                    <tbody>
+                      <tr><td>Cash</td><td className="r num">{cur.payments.cashOrders}</td><td className="r num">{m(cur.payments.cash)}</td></tr>
+                      <tr><td>UPI</td><td className="r num">{cur.payments.upiOrders}</td><td className="r num">{m(cur.payments.upi)}</td></tr>
+                      {cur.payments.pendingOrders > 0 && <tr><td>Not paid yet</td><td className="r num">{cur.payments.pendingOrders}</td><td className="r num">{m(cur.payments.pending)}</td></tr>}
+                    </tbody>
+                  </table>
+                  {cur.addons.length > 0 && (
+                    <>
+                      <h2 className="section-title" style={{ marginTop: 20 }}>Extras</h2>
+                      <RankTable rows={cur.addons} by="qty" m={m} />
+                    </>
+                  )}
+                </section>
               </div>
             </div>
 
-            <div className="two">
+            {cur.dayCount >= 14 ? (
+              <div className="two">
               <section className="card">
                 <div className="between">
                   <h2 className="section-title">Where orders came from</h2>
@@ -184,24 +189,42 @@ export function ReportsPage() {
                 </div>
               </section>
               <section className="card">
-                <h2 className="section-title">Payments at the shop</h2>
-                <p className="note">Counter, table and phone orders (delivery apps pay you separately)</p>
+                <h2 className="section-title">Days of the week</h2>
+                <p className="note">Average sales on each day</p>
+                <div className="cols" role="img" aria-label="Average sales by weekday">
+                  {order.map((d) => (
+                    <div className="col" key={d} title={`${WEEKDAYS[d]}: ${m(wdAvg[d])} on average`}>
+                      <div className={`bar ${wdAvg[d] === wdMax ? 'top' : ''}`} style={{ height: `${(wdAvg[d] / wdMax) * 100}%` }} />
+                      <small>{WEEKDAYS[d].slice(0, 3)}</small>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              </div>
+            ) : (
+              <section className="card">
+                <div className="between">
+                  <h2 className="section-title">Where orders came from</h2>
+                  <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>
+                </div>
+                <div className="tscroll">
                 <table className="rtable">
-                  <thead><tr><th>Paid by</th><th className="r">Orders</th><th className="r">Amount</th></tr></thead>
+                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">Commission</th><th className="r">You keep</th></tr></thead>
                   <tbody>
-                    <tr><td>Cash</td><td className="r num">{cur.payments.cashOrders}</td><td className="r num">{m(cur.payments.cash)}</td></tr>
-                    <tr><td>UPI</td><td className="r num">{cur.payments.upiOrders}</td><td className="r num">{m(cur.payments.upi)}</td></tr>
-                    {cur.payments.pendingOrders > 0 && <tr><td>Not paid yet</td><td className="r num">{cur.payments.pendingOrders}</td><td className="r num">{m(cur.payments.pending)}</td></tr>}
+                    {cur.channels.map((c) => (
+                      <tr key={c.channel}>
+                        <td>{channelName(c.channel)}{c.commission > 0 && <div className="note show-sm num">−{m(c.commission)} fee</div>}</td>
+                        <td className="r num">{c.orders}</td>
+                        <td className="r num">{m(c.revenue)}</td>
+                        <td className="r num hide-sm">{c.commission ? m(c.commission) : '—'}</td>
+                        <td className="r num">{m(c.net)}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
-                {cur.addons.length > 0 && (
-                  <>
-                    <h2 className="section-title" style={{ marginTop: 20 }}>Extras</h2>
-                    <RankTable rows={cur.addons} by="qty" m={m} />
-                  </>
-                )}
+                </div>
               </section>
-            </div>
+            )}
 
             {insights.length > 0 && (
               <section className="group" aria-labelledby="insights-h">

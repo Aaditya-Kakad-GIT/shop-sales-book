@@ -34,8 +34,8 @@ export function QrPrintPage() {
           <button type="button" className="btn primary" onClick={() => window.print()} disabled={!codes.length}>Print</button>
         </div>
       </div>
-      {!shop.qr_ordering && <div className="banner no-print">Table ordering is switched off (Menu tab → Table ordering), so these codes will show a message instead of the menu.</div>}
-      {shop.table_count === 0 && <p className="empty">Set the number of tables in the Menu tab first.</p>}
+      {!shop.qr_ordering && <div className="banner no-print">Table ordering is switched off (Menu tab → Tables), so these codes will show a message instead of the menu.</div>}
+      {shop.table_count === 0 && <p className="empty">This shop has no tables. Turn on “This shop has tables” in the Menu tab to print table QR codes.</p>}
       <div className="qr-grid">
         {codes.map((c) => (
           <div className="qr-card" key={c.n}>

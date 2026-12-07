@@ -12,7 +12,7 @@ Runs in the browser on the owner's phone. Nothing to install, no extra hardware 
 | Table-QR ordering | One QR code per table opens the shop's menu. The customer orders with their name, pays at the counter, and gets an order number and live status |
 | New-order alerts | A table order pops up on the owner's screen with a chime. "Got it, paid" / "Got it, payment later". There's a "Waiting for payment" list |
 | Reports | Today, 7 days, 30 days, this month, all time. Best sellers (extras kept out of the ranking), extras, sales by day, busy hours, days of the week, channels with commission and what the shop keeps, cash vs UPI, CSV download |
-| Insights | Plain sentences such as "Tuesdays are your slowest day", "Cold coffee is picking up", "Delivery apps kept ₹1,541 in commission" and "3 menu items didn't sell at all". Each stays quiet until there's enough data |
+| Insights | One line each, e.g. "Slowest day: Tuesdays", "Cold coffee up: 80 sold (was 39)", "Apps took ₹1,422 in commission". Each stays quiet until there's enough data |
 | Menu | Add, edit, hide, delete. Price changes affect new orders only |
 | Shop settings | No separate tab: tap the shop name for name, colour, address and account; table ordering and QR codes sit at the top of Menu; app commission is edited from Reports or the order pad |
 | Feedback loop | A feedback button on every owner screen, usage events (app opened, order saved, report viewed…) and an `/admin` page showing each shop's activity and all feedback |

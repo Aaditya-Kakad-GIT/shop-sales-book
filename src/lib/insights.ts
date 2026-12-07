@@ -11,18 +11,19 @@ export interface Insight {
 const pctOf = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 
 /**
- * Turns a report into a few plain sentences an owner can act on.
+ * Turns a report into a few one-line insights an owner can read at a glance.
  * Each rule stays quiet until there is enough data for it to be true.
  */
 export function buildInsights(cur: Report, prev: Report | null, prevLabel: string, menu: Item[], cy = '₹'): Insight[] {
   const out: Insight[] = []
   const m = (n: number) => money(Math.round(n), cy)
+  const vs = prevLabel.replace(/^the /, '')
 
   if (cur.payments.pendingOrders > 0) {
     out.push({
       id: 'pending',
       tone: 'bad',
-      text: `${plural(cur.payments.pendingOrders, 'table order is', 'table orders are')} still waiting for payment (${m(cur.payments.pending)}).`,
+      text: `${plural(cur.payments.pendingOrders, 'unpaid table order')} · ${m(cur.payments.pending)}`,
     })
   }
 
@@ -32,7 +33,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
       out.push({
         id: 'trend',
         tone: ch > 0 ? 'good' : 'bad',
-        text: `Sales are ${ch > 0 ? 'up' : 'down'} ${Math.abs(ch)}% on ${prevLabel}: ${m(cur.revenue)} against ${m(prev.revenue)}.`,
+        text: `Sales ${ch > 0 ? 'up' : 'down'} ${Math.abs(ch)}% vs ${vs}`,
       })
     }
   }
@@ -44,7 +45,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
     out.push({
       id: 'best',
       tone: 'info',
-      text: `${top.name} is your best seller: ${top.qty} sold for ${m(top.revenue)}${share >= 15 ? `, ${share}% of everything sold` : ''}.`,
+      text: `Best seller: ${top.name} · ${top.qty} sold${share >= 15 ? ` (${share}% of all items)` : ''}`,
     })
   }
 
@@ -54,7 +55,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
     out.push({
       id: 'hour',
       tone: 'info',
-      text: `${fmtHourRange(best)} is your busiest hour, with ${pctOf(cur.hours[best].orders, cur.orders)}% of orders. Have staff and stock ready before it.`,
+      text: `Busiest hour: ${fmtHourRange(best)} · ${pctOf(cur.hours[best].orders, cur.orders)}% of orders`,
     })
   }
 
@@ -67,7 +68,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
       out.push({
         id: 'slowday',
         tone: 'info',
-        text: `${WEEKDAYS[slow.i]}s are your slowest day, about ${m(slow.avg)} against ${m(overall)} on an average day. ${WEEKDAYS[busy.i]}s are your best.`,
+        text: `Slowest day: ${WEEKDAYS[slow.i]}s · ${m(slow.avg)} vs ${m(overall)} average (best: ${WEEKDAYS[busy.i]}s)`,
       })
     }
   }
@@ -77,7 +78,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
     out.push({
       id: 'commission',
       tone: 'bad',
-      text: `Delivery apps kept ${m(cur.commission)} in commission, ${pctOf(cur.commission, appRevenue)}% of what those orders brought in.`,
+      text: `Apps took ${m(cur.commission)} in commission · ${pctOf(cur.commission, appRevenue)}% of app sales`,
     })
   }
 
@@ -98,15 +99,15 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
       const ch = pctOf(c - p.qty, p.qty)
       if (p.qty >= 8 && ch <= -40 && (!falling || ch < falling.ch)) falling = { name: p.name, cur: c, prev: p.qty, ch }
     }
-    if (rising) out.push({ id: 'rising', tone: 'good', text: `${rising.name} is picking up: ${rising.cur} sold against ${rising.prev} in ${prevLabel}.` })
-    if (falling) out.push({ id: 'falling', tone: 'bad', text: `${falling.name} has slowed down: ${falling.cur} sold against ${falling.prev} in ${prevLabel}.` })
+    if (rising) out.push({ id: 'rising', tone: 'good', text: `${rising.name} up: ${rising.cur} sold (was ${rising.prev})` })
+    if (falling) out.push({ id: 'falling', tone: 'bad', text: `${falling.name} down: ${falling.cur} sold (was ${falling.prev})` })
   }
 
   if (cur.addonRevenue > 0 && cur.addons[0]) {
     out.push({
       id: 'addons',
       tone: 'good',
-      text: `Extras brought in ${m(cur.addonRevenue)}. ${cur.addons[0].name} was added ${plural(cur.addons[0].qty, 'time')}.`,
+      text: `Extras added ${m(cur.addonRevenue)} · top: ${cur.addons[0].name}`,
     })
   }
 
@@ -118,7 +119,7 @@ export function buildInsights(cur: Report, prev: Report | null, prevLabel: strin
       out.push({
         id: 'dead',
         tone: 'info',
-        text: `${plural(dead.length, 'menu item')} didn't sell at all: ${names}${dead.length > 3 ? ' and more' : ''}. Worth a look.`,
+        text: `Not selling: ${names}${dead.length > 3 ? ` +${dead.length - 3} more` : ''}`,
       })
     }
   }

@@ -11,7 +11,7 @@ import { Sheet, useSheetDismiss } from './Sheet'
 
 // Shop settings live next to the thing they affect, not on a tab of their own:
 // - name, colour, web address and account: tap the shop name in the header (ShopSheet)
-// - table ordering and QR codes: top of the Menu tab (TableOrdering)
+// - tables, table ordering and QR codes: top of the Menu tab (TableOrdering); carts switch tables off
 // - Zomato/Swiggy commission and prices: Reports' channel table and the order pad (DeliveryAppsSheet)
 
 function useSaveShop() {
@@ -139,38 +139,62 @@ function ShopSheetBody() {
 export function TableOrdering() {
   const { shop } = useShop()
   const { save, busy } = useSaveShop()
-  const setTables = (n: number) => void save({ table_count: Math.max(0, Math.min(200, n)) }).catch(() => {})
+  const hasTables = shop.table_count > 0
+  const lastKey = `ssb-last-tables-${shop.id}`
+  const setTables = (n: number) => void save({ table_count: Math.max(1, Math.min(200, n)) }).catch(() => {})
   const preview = appUrl(`/s/${shop.slug}/t/1`)
+
+  // Carts and counters have no tables: one switch hides everything about tables and QR codes.
+  const toggleTables = (on: boolean) => {
+    if (on) {
+      const last = Number(localStorage.getItem(lastKey)) || 6
+      void save({ table_count: last, qr_ordering: true }, 'Tables turned on').catch(() => {})
+    } else {
+      localStorage.setItem(lastKey, String(shop.table_count))
+      void save({ table_count: 0, qr_ordering: false }, 'No tables: table ordering is hidden').catch(() => {})
+    }
+  }
 
   return (
     <section className="group">
-      <h3 className="group-header">Table ordering</h3>
+      <h3 className="group-header">Tables</h3>
       <div className="list">
         <label className="list-row" style={{ cursor: 'pointer' }}>
           <span style={{ display: 'grid', gap: 2 }}>
-            <span style={{ fontWeight: 600 }}>Customers order from their table</span>
-            <span className="note">They scan the QR code, order, and pay at the counter</span>
+            <span style={{ fontWeight: 600 }}>This shop has tables</span>
+            <span className="note">{hasTables ? 'Turn off for a cart or a counter-only shop' : 'Off: no table numbers or table QR codes'}</span>
           </span>
-          <input type="checkbox" className="switch" checked={shop.qr_ordering} disabled={busy}
-            onChange={(e) => void save({ qr_ordering: e.target.checked }, e.target.checked ? 'Table ordering is on' : 'Table ordering is off').catch(() => {})} />
+          <input type="checkbox" className="switch" checked={hasTables} disabled={busy} onChange={(e) => toggleTables(e.target.checked)} />
         </label>
-        <div className="list-row">
-          <span style={{ fontWeight: 600 }}>Tables</span>
-          <div className="qty" aria-label="Number of tables">
-            <button type="button" onClick={() => setTables(shop.table_count - 1)} disabled={busy || shop.table_count <= 0} aria-label="One table less">−</button>
-            <b>{shop.table_count}</b>
-            <button type="button" onClick={() => setTables(shop.table_count + 1)} disabled={busy || shop.table_count >= 200} aria-label="One table more">+</button>
-          </div>
-        </div>
-        <div className="list-row">
-          <span className="note">Each table gets its own QR code</span>
-          <span className="row" style={{ flexWrap: 'nowrap' }}>
-            <a className="btn small" href={preview} target="_blank" rel="noreferrer">Preview</a>
-            <Link className="btn small" to="/app/qr">Print QR codes</Link>
-          </span>
-        </div>
+        {hasTables && (
+          <>
+            <div className="list-row">
+              <span style={{ fontWeight: 600 }}>Number of tables</span>
+              <div className="qty" aria-label="Number of tables">
+                <button type="button" onClick={() => setTables(shop.table_count - 1)} disabled={busy || shop.table_count <= 1} aria-label="One table less">−</button>
+                <b>{shop.table_count}</b>
+                <button type="button" onClick={() => setTables(shop.table_count + 1)} disabled={busy || shop.table_count >= 200} aria-label="One table more">+</button>
+              </div>
+            </div>
+            <label className="list-row" style={{ cursor: 'pointer' }}>
+              <span style={{ display: 'grid', gap: 2 }}>
+                <span style={{ fontWeight: 600 }}>Customers order from their table</span>
+                <span className="note">They scan the QR code, order, and pay at the counter</span>
+              </span>
+              <input type="checkbox" className="switch" checked={shop.qr_ordering} disabled={busy}
+                onChange={(e) => void save({ qr_ordering: e.target.checked }, e.target.checked ? 'Table ordering is on' : 'Table ordering is off').catch(() => {})} />
+            </label>
+            <div className="list-row">
+              <span className="note">Each table gets its own QR code</span>
+              <span className="row" style={{ flexWrap: 'nowrap' }}>
+                <a className="btn small" href={preview} target="_blank" rel="noreferrer">Preview</a>
+                <Link className="btn small" to="/app/qr">Print QR codes</Link>
+              </span>
+            </div>
+          </>
+        )}
       </div>
-      {api.mode === 'demo' && <p className="note" style={{ padding: '6px 16px 0' }}>Demo: open Preview, place an order, and come back to this tab to see it arrive.</p>}
+      {api.mode === 'demo' && hasTables && <p className="note" style={{ padding: '6px 16px 0' }}>Demo: open Preview, place an order, and come back to this tab to see it arrive.</p>}
     </section>
   )
 }
