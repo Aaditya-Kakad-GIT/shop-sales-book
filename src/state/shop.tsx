@@ -88,9 +88,8 @@ export function ShopProvider({ shops: initialShops, children }: { shops: Shop[];
 
   useEffect(() => {
     localStorage.setItem('ssb-shop', shop.id)
-    document.documentElement.style.setProperty('--accent', shop.accent)
     document.title = `${shop.name} · Shop Sales Book`
-  }, [shop.id, shop.accent, shop.name])
+  }, [shop.id, shop.name])
 
   useEffect(() => {
     let alive = true

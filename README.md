@@ -12,9 +12,10 @@ Runs in the browser on the owner's phone. Nothing to install, no extra hardware 
 | Table-QR ordering | One QR code per table opens the shop's menu. The customer orders with their name, pays at the counter, and gets an order number and live status |
 | New-order alerts | A table order pops up on the owner's screen with a chime. "Got it, paid" / "Got it, payment later". There's a "Waiting for payment" list |
 | Reports | Today, 7 days, 30 days, this month, all time. Best sellers (extras kept out of the ranking), extras, sales by day, busy hours, days of the week, channels with commission and what the shop keeps, cash vs UPI, CSV download |
-| Insights | One line each, e.g. "Slowest day: Tuesdays", "Cold coffee up: 80 sold (was 39)", "Apps took ₹1,422 in commission". Each stays quiet until there's enough data |
+| What stands out | Under the key numbers on Reports: a one-sentence headline ("A stronger week, led by Cutting chai and the 6pm rush."), then cards for the change vs before, star of the menu, the three-hour rush, best weekday, what delivery apps leave you, who spends most, and short notes on the slowest seller, extras and cash vs UPI |
+| Look | "Day book": apricot paper, wine ink, camel and chocolate trims; Fraunces headings, Instrument Sans text, every digit and ₹ in Figtree; the current order is a paper ticket with a torn edge. Designed in Lovable, ported to this codebase |
 | Menu | Add, edit, hide, delete. Price changes affect new orders only |
-| Shop settings | No separate tab: tap the shop name for name, colour, address and account; table ordering and QR codes sit at the top of Menu; app commission is edited from Reports or the order pad |
+| Shop settings | No separate tab: tap the shop name or the settings button for name, address and account; table ordering and QR codes sit at the top of Menu; app commission is edited from Reports or the order pad |
 | Feedback loop | A feedback button on every owner screen, usage events (app opened, order saved, report viewed…) and an `/admin` page showing each shop's activity and all feedback |
 | Many shops, one backend | Every shop's data is separated by row-level security in Postgres. Tested in `tests/db.test.ts` |
 
@@ -74,7 +75,7 @@ Import the repo in Vercel and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KE
 3. Enter the menu in **Menu**: sizes, flavours, extras.
 4. Set the number of tables and print the QR codes from **Menu → Table ordering**.
 5. Enter Zomato/Swiggy commission % from **Reports → App commission** (the order pad also offers it when an app isn't set up) so reports show what they keep.
-6. Shop name, colour, web address, switching shops and signing out: tap the shop name at the top.
+6. Shop name, web address, switching shops and signing out: tap the shop name at the top.
 
 ## How it's built
 

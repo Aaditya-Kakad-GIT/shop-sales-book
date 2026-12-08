@@ -1,3 +1,4 @@
+import { Eye, EyeOff, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Sheet } from '../../components/Sheet'
 import { TableOrdering } from '../../components/ShopSettings'
@@ -18,10 +19,11 @@ export function MenuPage() {
 
   const groups = useMemo(() => {
     const map = new Map<string, Item[]>()
-    for (const i of items.filter((x) => !x.is_addon).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))) {
+    // Sections keep the order they were added in; items inside a section go by position, then name.
+    for (const i of items.filter((x) => !x.is_addon).sort((a, b) => a.sort - b.sort)) {
       map.set(i.section || 'Menu', [...(map.get(i.section || 'Menu') ?? []), i])
     }
-    return [...map.entries()]
+    return [...map.entries()].map(([sec, list]) => [sec, list.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))] as const)
   }, [items])
   const addons = items.filter((i) => i.is_addon).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -35,77 +37,79 @@ export function MenuPage() {
     }
   }
 
-  const priceText = (it: Item) =>
-    it.sizes.length ? it.sizes.map((s) => `${s.name} ${m(s.price)}`).join(' · ') : m(it.price)
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const match = (it: Item) => !q || it.name.toLowerCase().includes(q)
+  const shownGroups = groups.map(([sec, list]) => [sec, list.filter(match)] as const).filter(([, l]) => l.length)
+  const shownAddons = addons.filter(match)
+  const detail = (it: Item) => [
+    it.sizes.length ? it.sizes.map((s) => `${s.name} ${m(s.price)}`).join(' · ') : '',
+    it.flavours.length ? `Flavours: ${it.flavours.join(', ')}` : '',
+    it.addon_ids.length ? `Extras: ${it.addon_ids.map((id) => items.find((a) => a.id === id)?.name).filter(Boolean).join(', ')}` : '',
+  ].filter(Boolean).join('  ·  ')
+
+  const row = (it: Item, extra = false) => (
+    <div key={it.id} className={`mrow ${it.visible ? '' : 'hidden'}`}>
+      <div className="mtext" style={{ minWidth: 0 }}>
+        <p className="mline">
+          <span className="mname">{it.name}</span>
+          {extra && <span className="note">on {items.filter((x) => x.addon_ids.includes(it.id)).length} items</span>}
+          <span className="leader" />
+          <span className="mprice num">{extra ? '+ ' : it.sizes.length ? 'from ' : ''}{m(it.sizes.length ? Math.min(...it.sizes.map((s) => s.price)) : it.price)}</span>
+        </p>
+        {!extra && detail(it) && <p className="note num" style={{ marginTop: 2 }}>{detail(it)}</p>}
+      </div>
+      <div className="acts">
+        <button type="button" className="vis-btn" onClick={() => void toggleVisible(it)} aria-pressed={!it.visible}
+          aria-label={it.visible ? `Hide ${it.name} from the menu` : `Show ${it.name} on the menu`}>
+          {it.visible ? <Eye /> : <EyeOff />}<span>{it.visible ? 'On menu' : 'Hidden'}</span>
+        </button>
+        <button type="button" className="btn small" onClick={() => setEditing(it)} aria-label={`Edit ${it.name}`}>Edit</button>
+      </div>
+    </div>
+  )
 
   return (
-    <div className="stack">
-      <div className="between">
-        <div>
-          <h2 className="page-title">Menu</h2>
-          <p className="note">{items.filter((i) => !i.is_addon).length} items · {addons.length} extras. Price changes apply to new orders only.</p>
+    <div className="menu-layout">
+      <div className="stack" style={{ gap: 24 }}>
+        <div className="row" style={{ gap: 12 }}>
+          <label className="search grow">
+            <Search aria-hidden="true" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an item…" aria-label="Find a menu item" />
+          </label>
+          <button type="button" className="btn primary" style={{ minHeight: 48 }} onClick={() => setEditing(blank(shop.id))}><Plus /> Add item</button>
         </div>
-        <div className="row">
-          <button type="button" className="btn" onClick={() => setEditing(blank(shop.id, true))}>Add extra</button>
-          <button type="button" className="btn primary" onClick={() => setEditing(blank(shop.id))}>Add item</button>
-        </div>
+
+        {!items.length && (
+          <div className="card empty">
+            <p>Your menu is empty. Add the items you sell, with sizes or flavours where they have them.</p>
+          </div>
+        )}
+
+        {shownGroups.map(([section, list]) => (
+          <section key={section} className="menu-sec">
+            <h2>{section} <span className="num">{list.length}</span></h2>
+            <div className="list">{list.map((it) => row(it))}</div>
+          </section>
+        ))}
+        {q && !shownGroups.length && !shownAddons.length && <p className="empty dashed">No item matches “{query.trim()}”.</p>}
+
+        <section className="menu-sec">
+          <div className="between" style={{ marginBottom: 8 }}>
+            <h2 style={{ margin: 0 }}>Extras</h2>
+            <button type="button" className="btn small" onClick={() => setEditing(blank(shop.id, true))}><Plus /> Add extra</button>
+          </div>
+          {shownAddons.length > 0 ? <div className="list">{shownAddons.map((it) => row(it, true))}</div> : !q && <p className="empty dashed">No extras yet, like extra cheese or an espresso shot.</p>}
+          <p className="note" style={{ marginTop: 8 }}>Charged on top of an item. Reports count them apart from best sellers.</p>
+        </section>
       </div>
 
-      <TableOrdering />
-
-      {!items.length && (
-        <div className="card empty">
-          <p>Your menu is empty. Add the items you sell, with sizes or flavours where they have them.</p>
-        </div>
-      )}
-
-      {groups.map(([section, list]) => (
-        <section key={section} className="group">
-          <h3 className="group-header"><span>{section}</span><span>{list.length}</span></h3>
-          <div className="list">
-          {list.map((it) => (
-            <div key={it.id} className={`mrow ${it.visible ? '' : 'hidden'}`}>
-              <div className="grow">
-                <div className="mname">{it.name} {!it.visible && <span className="pill">Hidden</span>}</div>
-                <div className="note num">{priceText(it)}</div>
-                {(it.flavours.length > 0 || it.addon_ids.length > 0) && (
-                  <div className="note">
-                    {it.flavours.length > 0 && `Flavours: ${it.flavours.join(', ')}`}
-                    {it.flavours.length > 0 && it.addon_ids.length > 0 && ' · '}
-                    {it.addon_ids.length > 0 && `Extras: ${it.addon_ids.map((id) => items.find((a) => a.id === id)?.name).filter(Boolean).join(', ')}`}
-                  </div>
-                )}
-              </div>
-              <div className="row">
-                <button type="button" className="btn small" onClick={() => void toggleVisible(it)}>{it.visible ? 'Hide' : 'Show'}</button>
-                <button type="button" className="btn small" onClick={() => setEditing(it)}>Edit</button>
-              </div>
-            </div>
-          ))}
-          </div>
-        </section>
-      ))}
-
-      {addons.length > 0 && (
-        <section className="group">
-          <h3 className="group-header">Extras (add-ons)</h3>
-          <div className="list">
-          {addons.map((it) => (
-            <div key={it.id} className={`mrow ${it.visible ? '' : 'hidden'}`}>
-              <div className="grow">
-                <div className="mname">{it.name} {!it.visible && <span className="pill">Hidden</span>}</div>
-                <div className="note num">{m(it.price)} · on {items.filter((x) => x.addon_ids.includes(it.id)).length} items</div>
-              </div>
-              <div className="row">
-                <button type="button" className="btn small" onClick={() => void toggleVisible(it)}>{it.visible ? 'Hide' : 'Show'}</button>
-                <button type="button" className="btn small" onClick={() => setEditing(it)}>Edit</button>
-              </div>
-            </div>
-          ))}
-          </div>
-          <p className="note" style={{ padding: '6px 16px 0' }}>Charged on top of an item. Reports count them separately from your best sellers.</p>
-        </section>
-      )}
+      <aside className="menu-side stack" style={{ gap: 16 }}>
+        <TableOrdering />
+        <p className="note" style={{ paddingInline: 4 }}>
+          {items.filter((i) => !i.is_addon).length} items · {addons.length} extras. Price changes apply to new orders only; past orders keep the price they were sold at.
+        </p>
+      </aside>
 
       {editing && (
         <ItemForm

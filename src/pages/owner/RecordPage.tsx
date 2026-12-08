@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, ChevronUp, Pencil, RotateCcw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ItemPicker } from '../../components/ItemPicker'
 import { DeliveryAppsSheet } from '../../components/ShopSettings'
@@ -31,6 +32,7 @@ export function RecordPage() {
   })
   const [picker, setPicker] = useState<Item | null>(null)
   const [search, setSearch] = useState('')
+  const [cat, setCat] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [day, setDay] = useState(istDay())
   const [olderDay, setOlderDay] = useState<Order[] | null>(null)
@@ -193,9 +195,16 @@ export function RecordPage() {
     )
   }
 
+  const MOST = 'Most ordered'
+  const chipNames = [...(topSellers.length ? [MOST] : []), ...sections.map(([n]) => n)]
+  const q = search.trim()
+  const activeCat = cat && chipNames.includes(cat) ? cat : chipNames[0]
+  const shown = q ? sections.flatMap(([, l]) => l) : activeCat === MOST ? topSellers : sections.find(([n]) => n === activeCat)?.[1] ?? []
+  const live = dayOrders.filter((o) => o.status === 'placed')
+
   return (
     <div className="rec-layout">
-      <div className="stack">
+      <div className="stack" style={{ gap: 24 }}>
         {pending.length > 0 && (
           <section className="group">
             <h2 className="group-header"><span>Waiting for payment</span><span className="pill warn">{pending.length}</span></h2>
@@ -204,7 +213,7 @@ export function RecordPage() {
                 <div key={o.id} className="list-row">
                   <div style={{ display: 'grid', gap: 2 }}>
                     <span style={{ fontWeight: 600 }}>{o.table_no ? `Table ${o.table_no}` : channelName(o.channel)}{o.customer_name ? ` · ${o.customer_name}` : ''}</span>
-                    <span className="note">#{o.day_no} · {fmtTime(o.created_at)}{o.day !== today ? ` · ${fmtDay(o.day)}` : ''}</span>
+                    <span className="note num">#{o.day_no} · {fmtTime(o.created_at)}{o.day !== today ? ` · ${fmtDay(o.day)}` : ''}</span>
                   </div>
                   <span className="row" style={{ flexWrap: 'nowrap' }}>
                     <b className="num">{m(o.total)}</b>
@@ -217,135 +226,162 @@ export function RecordPage() {
           </section>
         )}
 
-        {menu.length > 8 && (
-          <input className="input" type="search" placeholder="Find an item…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find an item" />
-        )}
-
-        {!search && topSellers.length > 0 && (
-          <section className="stack" style={{ gap: 8 }}>
-            <h2 className="eyebrow group-title">Most ordered</h2>
-            <div className="tiles">{topSellers.map((it) => <Tile key={'top-' + it.id} it={it} n={inCart.get(it.id)} cy={shop.currency} onTap={tap} />)}</div>
-          </section>
-        )}
-        {sections.map(([name, list]) => (
-          <section key={name} className="stack" style={{ gap: 8 }}>
-            <h2 className="eyebrow group-title">{name}</h2>
-            <div className="tiles">{list.map((it) => <Tile key={it.id} it={it} n={inCart.get(it.id)} cy={shop.currency} onTap={tap} />)}</div>
-          </section>
-        ))}
-        {search && !sections.length && <p className="empty">Nothing on the menu matches “{search}”.</p>}
-
-        <section className="group">
-          <div className="daybar">
-            <div className="stepper">
-              <button type="button" onClick={() => setDay(addDays(day, -1))} aria-label="Previous day">‹</button>
-              <div className="label">{day === today ? 'Today' : fmtDay(day)}</div>
-              <button type="button" onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day">›</button>
+        <div className="stack" style={{ gap: 12 }}>
+          <label className="search">
+            <Search aria-hidden="true" />
+            <input type="search" placeholder="Find an item…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find an item" />
+          </label>
+          {chipNames.length > 1 && (
+            <div className="chips scroll" role="group" aria-label="Menu section">
+              {chipNames.map((c) => (
+                <button key={c} type="button" className="chip" aria-pressed={!q && activeCat === c} onClick={() => { setCat(c); setSearch('') }}>{c}</button>
+              ))}
             </div>
-            <span className="muted">
-              {plural(dayOrders.filter((o) => o.status === 'placed').length, 'order')} ·{' '}
-              <b className="num">{m(dayOrders.filter((o) => o.status === 'placed').reduce((s, o) => s + o.total, 0))}</b>
-            </span>
+          )}
+        </div>
+
+        <section aria-label={q ? 'Search results' : activeCat}>
+          <h2 className="eyebrow group-title">{q ? `Results for “${q}”` : activeCat}</h2>
+          {shown.length === 0 ? (
+            <p className="empty dashed">Nothing on the menu matches “{q}”.</p>
+          ) : (
+            <div className="tiles">{shown.map((it) => <Tile key={it.id} it={it} n={inCart.get(it.id)} cy={shop.currency} onTap={tap} />)}</div>
+          )}
+        </section>
+
+        <section className="card ledger" aria-label="Day's orders">
+          <div className="ledger-head">
+            <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
+              <button type="button" className="icon-btn plain" onClick={() => setDay(addDays(day, -1))} aria-label="Previous day"><ChevronLeft /></button>
+              <h2>{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : fmtDay(day)}</h2>
+              <button type="button" className="icon-btn plain" onClick={() => setDay(addDays(day, 1))} disabled={day >= today} aria-label="Next day"><ChevronRight /></button>
+            </div>
+            <p className="tot note num">
+              {plural(live.length, 'order')} · <b>{m(live.reduce((s, o) => s + o.total, 0))}</b>
+            </p>
           </div>
-          <div className="list">
-            {!ordersReady && <p className="empty">Loading orders…</p>}
-            {ordersReady && !dayOrders.length && <p className="empty">No orders {day === today ? 'yet today' : 'on this day'}.</p>}
-            {dayOrders.map((o) => (
-              <div key={o.id} className={`orow ${o.status === 'void' ? 'void' : ''}`}>
-                <span className="no">#{o.day_no ?? '…'}</span>
-                <div className="what">
-                  <div className="meta">
+          {!ordersReady && <p className="empty">Loading orders…</p>}
+          {ordersReady && !dayOrders.length && <p className="empty">No orders yet {day === today ? 'today' : 'on this day'}. The first one will appear here.</p>}
+          {dayOrders.length > 0 && (
+            <div className="ledger-list">
+              {dayOrders.map((o) => (
+                <div key={o.id} className={`orow ${o.status === 'void' ? 'void' : ''}`}>
+                  <span className="no">#{o.day_no ?? '…'}</span>
+                  <p className="what">{o.customer_name ? `${o.customer_name}: ` : ''}{o.lines.map((l) => `${l.qty}× ${l.name}${describeLine(l) ? ` (${describeLine(l)})` : ''}`).join(', ')}</p>
+                  <b className="num amt">{m(o.total)}</b>
+                  <div className="meta num">
                     <span>{fmtTime(o.created_at)}</span>
-                    <span className="pill accent">{channelName(o.channel)}{o.table_no ? ` · T${o.table_no}` : ''}{o.ref ? ` · ${o.ref}` : ''}</span>
+                    <span className="pill">{channelName(o.channel)}{o.table_no ? ` ${o.table_no}` : ''}{o.ref ? ` · ${o.ref}` : ''}</span>
                     {o.payment_status === 'pending' && o.status === 'placed' && <span className="pill warn">Unpaid</span>}
-                    {o.payment_status === 'paid' && !isAppChannel(o.channel) && <span className="pill">{o.payment_method === 'upi' ? 'UPI' : 'Cash'}</span>}
-                    {o.status === 'void' && <span className="pill bad">Void</span>}
+                    {o.payment_status === 'paid' && <span>{isAppChannel(o.channel) ? 'Paid in app' : o.payment_method === 'upi' ? 'UPI' : 'Cash'}</span>}
+                    {o.status === 'void' && <span className="pill bad">Voided</span>}
                     {o.unsynced && <span className="pill warn">Not sent yet</span>}
                   </div>
-                  <div>{o.customer_name ? `${o.customer_name}: ` : ''}{o.lines.map((l) => `${l.qty}× ${l.name}${l.size ? ` (${l.size})` : ''}${l.flavour ? ` (${l.flavour})` : ''}`).join(', ')}</div>
+                  <div className="acts">
+                    {o.status === 'placed' && <button type="button" onClick={() => edit(o)}>Edit</button>}
+                    {o.status === 'placed' && day === today && o.channel !== 'qr' && <button type="button" onClick={() => repeat(o)}>Repeat</button>}
+                    <button type="button" className={confirmVoid === o.id ? 'confirm' : o.status === 'void' ? '' : 'danger-text'} onClick={() => void toggleVoid(o)} onBlur={() => setConfirmVoid(null)}>
+                      {o.status === 'void' ? 'Restore' : confirmVoid === o.id ? 'Tap again to void' : 'Void'}
+                    </button>
+                  </div>
                 </div>
-                <b className="num amt">{m(o.total)}</b>
-                <div className="acts">
-                  {o.status === 'placed' && <button type="button" className="btn small" onClick={() => edit(o)}>Edit</button>}
-                  {o.status === 'placed' && day === today && o.channel !== 'qr' && <button type="button" className="btn small" onClick={() => repeat(o)}>Repeat</button>}
-                  <button type="button" className={`btn small ${confirmVoid === o.id ? 'danger' : ''}`} onClick={() => void toggleVoid(o)} onBlur={() => setConfirmVoid(null)}>
-                    {o.status === 'void' ? 'Restore' : confirmVoid === o.id ? 'Tap again to void' : 'Void'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 
-      <aside className={`cart drawer ${open ? 'open' : ''}`} aria-label="Current order">
-        <div className="cart-head">
-          <button type="button" className="toggle grow" onClick={() => setOpen(!open)} aria-expanded={open}>
-            <b className="headline">{editing ? `Editing order #${editing.day_no ?? ''}` : 'New order'}</b>
-            <div className="note">{count ? plural(count, 'item') : 'Tap items to add them'}</div>
-          </button>
-          <b className="num cart-total">{m(total)}</b>
-          <button type="button" className="btn primary" style={{ minWidth: 84 }} disabled={!cart.lines.length || saving} onClick={() => void save()}>
-            {editing ? 'Update' : 'Save'}
-          </button>
-        </div>
+      <aside className={`cart ${open ? 'open' : ''}`} aria-label="Current order">
+        <div className={`ticket ${editing ? 'editing' : ''}`}>
+          <div className="cart-head">
+            <button type="button" className="toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+              <b>{editing ? <><Pencil size={16} /> Editing #{editing.day_no ?? ''}</> : 'New order'}<ChevronUp className="chev" /></b>
+              <span>{count ? plural(count, 'item') : 'Tap items to add them'}</span>
+            </button>
+            <b className="num cart-total">{m(total)}</b>
+          </div>
 
-        <div className="cart-body stack" style={{ gap: 10 }}>
-          {!(editing?.channel === 'qr') && (
-            <div className="chips" role="group" aria-label="Where is this order from?">
-              {PAD_CHANNELS.map((c) => (
-                <button key={c} type="button" className="chip" aria-pressed={cart.channel === c} onClick={() => setCart({ ...cart, channel: c })}>{channelName(c)}</button>
-              ))}
-            </div>
-          )}
-          {isAppChannel(cart.channel) ? (
-            <div className="row">
-              <label className="label" htmlFor="ref">{channelName(cart.channel)} order no.</label>
-              <input id="ref" className="input grow" inputMode="numeric" maxLength={30} placeholder="optional" value={cart.ref} onChange={(e) => setCart({ ...cart, ref: e.target.value })} />
-            </div>
-          ) : editing?.channel !== 'qr' && (
-            <div className="chips" role="group" aria-label="Payment">
-              {(['cash', 'upi'] as const).map((p) => (
-                <button key={p} type="button" className="chip" aria-pressed={cart.pay === p} onClick={() => setCart({ ...cart, pay: p })}>{p === 'cash' ? 'Cash' : 'UPI'}</button>
-              ))}
-            </div>
-          )}
-          {markup > 0 && <p className="note">{channelName(cart.channel)} prices are {markup}% higher.</p>}
-          {isAppChannel(cart.channel) && !cart.locked && !channelFee(shop, cart.channel) && !markup && (
-            <div className="between note">
-              <span>{channelName(cart.channel)} commission isn't set, so reports can't show what you keep.</span>
-              <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>Set up</button>
-            </div>
-          )}
-
-          <div className="cart-lines">
-            {!cart.lines.length && (
-              <div className="empty" style={{ padding: 14 }}>
-                {lastCounter ? (
-                  <button type="button" className="btn" onClick={() => repeat(lastCounter)}>Repeat last order (#{lastCounter.day_no ?? '…'} · {m(lastCounter.total)})</button>
-                ) : 'Tap items to start an order.'}
+          <div className="cart-body">
+            {!(editing?.channel === 'qr') && (
+              <div className="tsec">
+                <p className="eyebrow">Order from</p>
+                <div className="picks" role="group" aria-label="Where is this order from?">
+                  {PAD_CHANNELS.map((c) => (
+                    <button key={c} type="button" className="pick" aria-pressed={cart.channel === c} onClick={() => setCart({ ...cart, channel: c })}>{channelName(c)}</button>
+                  ))}
+                </div>
               </div>
             )}
-            {priced.map((l, i) => (
-              <div className="cline" key={lineKey(l) + i}>
-                <div className="nm">{l.name}{describeLine(l) && <small>{describeLine(l)}</small>}</div>
-                <div className="qty">
-                  <button type="button" onClick={() => setQty(i, -1)} aria-label={`One less ${l.name}`}>−</button>
-                  <b>{l.qty}</b>
-                  <button type="button" onClick={() => setQty(i, 1)} aria-label={`One more ${l.name}`}>+</button>
+            <div className="stack" style={{ gap: 8 }}>
+              <p className="eyebrow" style={{ color: 'var(--ticket-muted)' }}>{isAppChannel(cart.channel) ? `${channelName(cart.channel)} order` : 'Paid by'}</p>
+              {isAppChannel(cart.channel) ? (
+                <>
+                  <input id="ref" className="input" inputMode="numeric" maxLength={30} placeholder={`${channelName(cart.channel)} order no. (optional)`} aria-label={`${channelName(cart.channel)} order number`} value={cart.ref} onChange={(e) => setCart({ ...cart, ref: e.target.value })} />
+                  <p className="note" style={{ color: 'var(--ticket-muted)' }}>{channelName(cart.channel)} collects the money and pays you later.{markup > 0 ? ` Prices here are ${markup}% higher.` : ''}</p>
+                  {!cart.locked && !channelFee(shop, cart.channel) && !markup && (
+                    <div className="between note" style={{ color: 'var(--ticket-muted)' }}>
+                      <span>Commission isn't set, so reports can't show what you keep.</span>
+                      <button type="button" className="pick" onClick={() => setAppsOpen(true)}>Set up</button>
+                    </div>
+                  )}
+                </>
+              ) : editing?.channel === 'qr' ? (
+                <p className="note" style={{ color: 'var(--ticket-muted)' }}>Table order, paid at the counter.</p>
+              ) : (
+                <div className="picks" role="group" aria-label="Payment">
+                  {(['cash', 'upi'] as const).map((p) => (
+                    <button key={p} type="button" className="pick" aria-pressed={cart.pay === p} onClick={() => setCart({ ...cart, pay: p })}>{p === 'cash' ? 'Cash' : 'UPI'}</button>
+                  ))}
                 </div>
-                <span className="amt num">{m(lineTotal(l))}</span>
-              </div>
-            ))}
+              )}
+            </div>
+
+            <div className="tsec">
+              {!cart.lines.length ? (
+                <div className="cart-empty">
+                  <p>Tap items to start an order.</p>
+                  {lastCounter && (
+                    <button type="button" className="pick num" style={{ minHeight: 40, padding: '0 16px', display: 'inline-flex', alignItems: 'center', gap: 8 }} onClick={() => repeat(lastCounter)}>
+                      <RotateCcw size={16} /> Repeat last order (#{lastCounter.day_no ?? '…'} · {m(lastCounter.total)})
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="cart-lines">
+                  {priced.map((l, i) => (
+                    <div className="cline" key={lineKey(l) + i}>
+                      <div className="top">
+                        <span className="nm">{l.name}</span>
+                        <span className="leader" />
+                        <span className="amt num">{m(lineTotal(l))}</span>
+                      </div>
+                      <div className="sub">
+                        <span className="num">{describeLine(l) || `${m(lineTotal(l) / l.qty)} each`}</span>
+                        <div className="qty">
+                          <button type="button" onClick={() => setQty(i, -1)} aria-label={`One less ${l.name}`}>−</button>
+                          <b>{l.qty}</b>
+                          <button type="button" onClick={() => setQty(i, 1)} aria-label={`One more ${l.name}`}>+</button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          {(cart.lines.length > 0 || editing) && (
-            <div className="row">
+
+          <div className="cart-foot">
+            {(cart.lines.length > 0 || editing) && (
               <button type="button" className="btn" onClick={() => setCart({ ...emptyCart(), channel: cart.editId ? 'counter' : cart.channel, pay: cart.pay })}>
                 {editing ? 'Cancel edit' : 'Clear'}
               </button>
-            </div>
-          )}
+            )}
+            <button type="button" className="btn primary num" disabled={!cart.lines.length || saving} onClick={() => void save()}>
+              {editing ? `Update order · ${m(total)}` : total ? `Save order · ${m(total)}` : 'Save order'}
+            </button>
+          </div>
         </div>
+        <div className="ticket-edge" aria-hidden="true" />
       </aside>
 
       {appsOpen && isAppChannel(cart.channel) && <DeliveryAppsSheet focus={cart.channel} onClose={() => setAppsOpen(false)} />}
@@ -365,10 +401,10 @@ function Tile({ it, n, cy, onTap }: { it: Item; n?: number; cy: string; onTap: (
     <button type="button" className={`tile ${n ? 'has' : ''}`} onClick={() => onTap(it)}>
       <span className="tile-name">{it.name}</span>
       <span className="tile-foot">
-        <span className="tile-price num">{it.sizes.length ? 'from ' : ''}{money(fromPrice(it), cy)}</span>
+        <span className="tile-price num">{it.sizes.length ? <small>from </small> : null}{money(fromPrice(it), cy)}</span>
         {tag && <span className="tile-tag">{tag}</span>}
       </span>
-      {n ? <span className="tile-badge">{n}</span> : null}
+      {n ? <span className="tile-badge" aria-label={`${n} in order`}>{n}</span> : null}
     </button>
   )
 }

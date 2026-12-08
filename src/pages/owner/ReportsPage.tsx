@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Download, TrendingDown, TrendingUp } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { StandOut } from '../../components/StandOut'
 import { DeliveryAppsSheet } from '../../components/ShopSettings'
 import { api } from '../../lib/api'
-import { addDays, fmtDay, fmtHour, istDay, money, plural, WEEKDAYS } from '../../lib/format'
-import { buildInsights } from '../../lib/insights'
-import { buildReport, ordersToCsv, RANGES, rangeBounds, type RangeId, type Ranked } from '../../lib/reports'
-import { channelName, type Order } from '../../lib/types'
+import { addDays, fmtDay, fmtHour, fmtHourRange, istDay, money, plural } from '../../lib/format'
+import { buildReport, ordersToCsv, RANGES, rangeBounds, type RangeId } from '../../lib/reports'
+import { channelName, isAppChannel, type Order } from '../../lib/types'
 import { LOOKBACK, useShop } from '../../state/shop'
 
 export function ReportsPage() {
-  const { shop, items, orders: live, log, toast } = useShop()
+  const { shop, orders: live, log, toast } = useShop()
   const [range, setRange] = useState<RangeId>(() => (localStorage.getItem('ssb-range') as RangeId) || '7')
   const [fetched, setFetched] = useState<{ key: string; orders: Order[] } | null>(null)
   const [sortBy, setSortBy] = useState<'qty' | 'revenue'>('qty')
@@ -47,8 +48,8 @@ export function ReportsPage() {
     // Compare only against a period we have full data for: a shop's first weeks have no "before".
     const earliest = source.length ? source[0].day : today
     const prev = b.prev && earliest <= b.prev.from ? buildReport(source, b.prev.from, b.prev.to) : null
-    return { cur, prev, insights: buildInsights(cur, prev, b.label, items, shop.currency) }
-  }, [source, b.from, b.to, b.prev?.from, b.prev?.to, b.label, items, shop.currency, today])
+    return { cur, prev }
+  }, [source, b.from, b.to, b.prev?.from, b.prev?.to, today])
 
   const downloadCsv = () => {
     if (!source) return
@@ -62,6 +63,11 @@ export function ReportsPage() {
     log('csv_downloaded', { range })
   }
 
+  const span = range === 'today' ? 'today' : range === 'month' ? 'this month' : range === 'all' ? 'all time' : `the last ${range} days`
+  const periodWord = range === 'today' ? 'day' : range === '7' ? 'week' : range === 'all' ? 'stretch' : 'month'
+  const fees = shop.channels
+  const feeHint = [fees.zomato.fee ? `Zomato keeps ${fees.zomato.fee}%` : '', fees.swiggy.fee ? `Swiggy ${fees.swiggy.fee}%` : ''].filter(Boolean).join(' and ')
+
   return (
     <div className="stack">
       <div className="between">
@@ -70,175 +76,157 @@ export function ReportsPage() {
             <button key={r.id} type="button" className="chip" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>
           ))}
         </div>
-        <button type="button" className="btn small" onClick={downloadCsv} disabled={!data?.cur.orders}>Download CSV</button>
+        <button type="button" className="btn" onClick={downloadCsv} disabled={!data?.cur.orders}><Download /> Download CSV</button>
       </div>
 
       {!data && <p className="empty">Loading…</p>}
       {data && !data.cur.orders && <div className="card empty">No orders in this period yet.</div>}
       {data && data.cur.orders > 0 && (() => {
-        const { cur, prev, insights } = data
-        const ranked = [...cur.items].sort((x, y) => (sortBy === 'qty' ? y.qty - x.qty : y.revenue - x.revenue))
+        const { cur, prev } = data
+        const ranked = [...cur.items].sort((x, y) => (sortBy === 'qty' ? y.qty - x.qty || y.revenue - x.revenue : y.revenue - x.revenue))
         const shown = showAll ? ranked : ranked.slice(0, 10)
-        const avgDay = cur.revenue / cur.dayCount
+        const topVal = Math.max(1, ...ranked.map((r) => (sortBy === 'qty' ? r.qty : r.revenue)))
         const maxDaily = Math.max(...cur.daily.map((d) => d.revenue), 1)
+        const best = cur.daily.reduce((mx, d) => (d.revenue > mx.revenue ? d : mx), { day: '', revenue: -1, orders: 0 })
         const hourMax = Math.max(...cur.hours.map((h) => h.orders), 1)
+        const peak = cur.hours.findIndex((h) => h.orders === hourMax)
         const hourFirst = cur.hours.findIndex((h) => h.orders > 0)
         const hourLast = 23 - [...cur.hours].reverse().findIndex((h) => h.orders > 0)
-        const wdAvg = cur.weekdays.map((w) => (w.days ? w.revenue / w.days : 0))
-        const wdMax = Math.max(...wdAvg, 1)
-        const order = [1, 2, 3, 4, 5, 6, 0]
+        const appSales = cur.channels.filter((c) => isAppChannel(c.channel)).reduce((s, c) => s + c.revenue, 0)
+        const vs = prev ? `vs ${b.label}` : ''
         return (
           <>
             <div className="kpis">
-              <Kpi label="Sales" value={m(cur.revenue)} prev={prev?.revenue} cur={cur.revenue} />
-              <Kpi label="Orders" value={cur.orders.toLocaleString('en-IN')} prev={prev?.orders} cur={cur.orders} />
-              <Kpi label="Average order" value={m(cur.avg)} />
-              {cur.commission > 0 ? <Kpi label="Kept after app commission" value={m(cur.net)} /> : cur.dayCount > 1 && <Kpi label="Per day" value={m(avgDay)} />}
+              <Kpi label="Sales" value={m(cur.revenue)} prev={prev?.revenue} cur={cur.revenue} vs={vs} />
+              <Kpi label="Orders" value={cur.orders.toLocaleString('en-IN')} prev={prev?.orders} cur={cur.orders} vs={vs} />
+              <Kpi label="Average order" value={m(cur.avg)} prev={prev?.avg} cur={cur.avg} vs={vs} />
+              <div className="kpi keep">
+                <p className="eyebrow">You keep</p>
+                <b className="num">{m(cur.net)}</b>
+                <p className="kpi-foot num">
+                  {cur.commission > 0 ? `after ${m(cur.commission)} delivery app commission`
+                    : appSales > 0 ? <>App commission not set · <button type="button" onClick={() => setAppsOpen(true)}>Set it</button></>
+                    : 'No delivery app orders in this period'}
+                </p>
+              </div>
             </div>
 
+            <StandOut cur={cur} prev={prev} span={span} spanBefore={b.label} periodWord={periodWord} today={today} currency={shop.currency} />
+
             {cur.dayCount > 1 && cur.daily.length > 1 && cur.daily.length <= 62 && (
-              <section className="card">
-                <h2 className="section-title">Sales by day</h2>
+              <section className="panel">
+                <PanelTitle title="Sales by day" hint={best.revenue > 0 ? `Best day: ${fmtDay(best.day, { weekday: 'long', day: 'numeric', month: 'short' })} · ${m(best.revenue)}` : 'No sales in this period yet'} />
                 <div className="cols" role="img" aria-label="Sales by day">
-                  {cur.daily.map((d) => (
-                    <div className="col" key={d.day} title={`${fmtDay(d.day)}: ${m(d.revenue)} · ${plural(d.orders, 'order')}`}>
-                      <div className={`bar ${d.revenue === maxDaily ? 'top' : ''}`} style={{ height: `${(d.revenue / maxDaily) * 100}%` }} />
-                      <small>{cur.daily.length <= 10 ? fmtDay(d.day, { weekday: 'short' }) : '\u00a0'}</small>
-                    </div>
-                  ))}
+                  {cur.daily.map((d, i) => {
+                    const isToday = d.day === today
+                    const top = d.day === best.day && d.revenue > 0
+                    const n = cur.daily.length
+                    return (
+                      <div className="col" key={d.day} title={`${fmtDay(d.day)}: ${m(d.revenue)} · ${plural(d.orders, 'order')}`}>
+                        {n <= 7 && <span className={`v num ${top ? 'top' : ''}`}>{m(d.revenue)}</span>}
+                        <div className={`bar ${top ? 'top' : ''} ${isToday ? 'today' : ''}`} style={{ height: `${Math.max(2, (d.revenue / maxDaily) * 78)}%` }} />
+                        <small className="num">
+                          {n <= 7 ? (isToday ? 'Today' : fmtDay(d.day, { weekday: 'short' }))
+                            : n <= 14 ? fmtDay(d.day, { day: 'numeric' })
+                            : i % 5 === 0 || isToday ? fmtDay(d.day, { day: 'numeric' }) : ' '}
+                        </small>
+                      </div>
+                    )
+                  })}
                 </div>
-                {cur.daily.length > 10 && <div className="chart-foot"><span>{fmtDay(cur.from)}</span><span>{fmtDay(cur.to)}</span></div>}
+                {cur.to === today && <p className="chart-foot">The dashed bar is today, still in progress.</p>}
               </section>
             )}
 
-            {/* Best sellers is the tallest card, so the column beside it carries busy hours and payments. */}
             <div className="two">
-              <section className="card">
-                <div className="between" style={{ marginBottom: 6 }}>
-                  <h2 className="section-title">Best sellers</h2>
-                  <div className="chips">
-                    <button type="button" className="chip" aria-pressed={sortBy === 'qty'} onClick={() => setSortBy('qty')}>By number</button>
-                    <button type="button" className="chip" aria-pressed={sortBy === 'revenue'} onClick={() => setSortBy('revenue')}>By sales</button>
-                  </div>
-                </div>
-                <RankTable rows={shown} by={sortBy} m={m} />
+              <section className="panel">
+                <PanelTitle
+                  title="Best sellers"
+                  hint="Extras are counted separately"
+                  action={
+                    <div className="chips" style={{ flexWrap: 'nowrap', gap: 6 }}>
+                      <button type="button" className="chip sm" aria-pressed={sortBy === 'qty'} onClick={() => setSortBy('qty')}>By number</button>
+                      <button type="button" className="chip sm" aria-pressed={sortBy === 'revenue'} onClick={() => setSortBy('revenue')}>By sales</button>
+                    </div>
+                  }
+                />
+                <ol className="rank">
+                  {shown.map((r, i) => (
+                    <li key={r.id}>
+                      <span className="pos num">{i + 1}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="lbl"><span>{r.name}</span><span className="num">{sortBy === 'qty' ? m(r.revenue) : `${r.qty} sold`}</span></div>
+                        <div className="track"><i style={{ width: `${((sortBy === 'qty' ? r.qty : r.revenue) / topVal) * 100}%` }} /></div>
+                      </div>
+                      <span className="val num">{sortBy === 'qty' ? r.qty : m(r.revenue)}</span>
+                    </li>
+                  ))}
+                </ol>
                 {ranked.length > 10 && (
-                  <button type="button" className="btn ghost small" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show top 10' : `Show all ${ranked.length}`}</button>
+                  <button type="button" className="btn ghost small" style={{ marginTop: 12 }} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show top 10' : `Show all ${ranked.length}`}</button>
                 )}
-                <p className="note" style={{ marginTop: 6 }}>Extras are listed separately so they don't crowd this list.</p>
               </section>
+
               <div className="stack">
-                <section className="card">
-                  <h2 className="section-title">Busy hours</h2>
-                  <p className="note">Orders in each hour</p>
-                  <div className="cols" role="img" aria-label="Orders by hour">
+                <section className="panel">
+                  <PanelTitle title="Busy hours" hint={`Busiest: ${fmtHourRange(peak)} · ${Math.round((hourMax / cur.orders) * 100)}% of orders`} />
+                  <div className="cols short" role="img" aria-label="Orders by hour">
                     {cur.hours.slice(hourFirst, hourLast + 1).map((h, i) => {
                       const hr = hourFirst + i
                       return (
                         <div className="col" key={hr} title={`${fmtHour(hr)}: ${plural(h.orders, 'order')}`}>
-                          <div className={`bar ${h.orders === hourMax ? 'top' : ''}`} style={{ height: `${(h.orders / hourMax) * 100}%` }} />
-                          <small>{hr % 3 === 0 || hourLast - hourFirst < 9 ? fmtHour(hr) : '\u00a0'}</small>
+                          <div className={`bar ${hr === peak ? 'top' : ''}`} style={{ height: `${Math.max(3, (h.orders / hourMax) * 85)}%` }} />
+                          <small className="num">{i % (hourLast - hourFirst > 9 ? 3 : 2) === 0 ? fmtHour(hr) : ' '}</small>
                         </div>
                       )
                     })}
                   </div>
                 </section>
-                <section className="card">
-                  <h2 className="section-title">Payments at the shop</h2>
-                  <p className="note">Counter, table and phone orders (delivery apps pay you separately)</p>
-                  <table className="rtable">
-                    <thead><tr><th>Paid by</th><th className="r">Orders</th><th className="r">Amount</th></tr></thead>
-                    <tbody>
-                      <tr><td>Cash</td><td className="r num">{cur.payments.cashOrders}</td><td className="r num">{m(cur.payments.cash)}</td></tr>
-                      <tr><td>UPI</td><td className="r num">{cur.payments.upiOrders}</td><td className="r num">{m(cur.payments.upi)}</td></tr>
-                      {cur.payments.pendingOrders > 0 && <tr><td>Not paid yet</td><td className="r num">{cur.payments.pendingOrders}</td><td className="r num">{m(cur.payments.pending)}</td></tr>}
-                    </tbody>
-                  </table>
+
+                <section className="panel">
+                  <PanelTitle title="Paid at the shop" hint="Counter, table and phone orders" />
+                  <div className="tiles2">
+                    <div className="mini"><span className="eyebrow">Cash</span><b className="num">{m(cur.payments.cash)}</b><span className="num">{plural(cur.payments.cashOrders, 'order')}</span></div>
+                    <div className="mini"><span className="eyebrow">UPI</span><b className="num">{m(cur.payments.upi)}</b><span className="num">{plural(cur.payments.upiOrders, 'order')}</span></div>
+                  </div>
+                  {cur.payments.pendingOrders > 0 && <p className="note num" style={{ marginTop: 10 }}>Not paid yet: {plural(cur.payments.pendingOrders, 'order')} · {m(cur.payments.pending)}</p>}
                   {cur.addons.length > 0 && (
                     <>
-                      <h2 className="section-title" style={{ marginTop: 20 }}>Extras</h2>
-                      <RankTable rows={cur.addons} by="qty" m={m} />
+                      <h3 style={{ marginTop: 24, marginBottom: 4, fontSize: '1.125rem' }}>Extras</h3>
+                      <ul className="simple-list num">
+                        {cur.addons.map((e) => (
+                          <li key={e.id}><span style={{ fontWeight: 500 }}>{e.name}</span><span className="muted">{e.qty} sold · <b style={{ color: 'var(--ink)' }}>{m(e.revenue)}</b></span></li>
+                        ))}
+                      </ul>
                     </>
                   )}
                 </section>
               </div>
             </div>
 
-            {cur.dayCount >= 14 ? (
-              <div className="two">
-              <section className="card">
-                <div className="between">
-                  <h2 className="section-title">Where orders came from</h2>
-                  <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>
-                </div>
-                <div className="tscroll">
-                <table className="rtable">
-                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">Commission</th><th className="r">You keep</th></tr></thead>
+            <section className="panel">
+              <PanelTitle
+                title="Where orders came from"
+                hint={feeHint ? `${feeHint} of each order` : 'Set the delivery app commission to see what you keep'}
+                action={<button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>}
+              />
+              <div className="tscroll">
+                <table className="rtable num">
+                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">App keeps</th><th className="r">You keep</th></tr></thead>
                   <tbody>
                     {cur.channels.map((c) => (
                       <tr key={c.channel}>
-                        <td>{channelName(c.channel)}{c.commission > 0 && <div className="note show-sm num">−{m(c.commission)} fee</div>}</td>
-                        <td className="r num">{c.orders}</td>
-                        <td className="r num">{m(c.revenue)}</td>
-                        <td className="r num hide-sm">{c.commission ? m(c.commission) : '—'}</td>
-                        <td className="r num">{m(c.net)}</td>
+                        <td style={{ fontWeight: 500 }}>{channelName(c.channel)}{c.commission > 0 && <div className="note show-sm neg">− {m(c.commission)} to the app</div>}</td>
+                        <td className="r">{c.orders}</td>
+                        <td className="r">{m(c.revenue)}</td>
+                        <td className={`r hide-sm ${c.commission ? 'neg' : 'muted'}`}>{c.commission ? `− ${m(c.commission)}` : '—'}</td>
+                        <td className="r keep">{m(c.net)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                </div>
-              </section>
-              <section className="card">
-                <h2 className="section-title">Days of the week</h2>
-                <p className="note">Average sales on each day</p>
-                <div className="cols" role="img" aria-label="Average sales by weekday">
-                  {order.map((d) => (
-                    <div className="col" key={d} title={`${WEEKDAYS[d]}: ${m(wdAvg[d])} on average`}>
-                      <div className={`bar ${wdAvg[d] === wdMax ? 'top' : ''}`} style={{ height: `${(wdAvg[d] / wdMax) * 100}%` }} />
-                      <small>{WEEKDAYS[d].slice(0, 3)}</small>
-                    </div>
-                  ))}
-                </div>
-              </section>
               </div>
-            ) : (
-              <section className="card">
-                <div className="between">
-                  <h2 className="section-title">Where orders came from</h2>
-                  <button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>
-                </div>
-                <div className="tscroll">
-                <table className="rtable">
-                  <thead><tr><th>Channel</th><th className="r">Orders</th><th className="r">Sales</th><th className="r hide-sm">Commission</th><th className="r">You keep</th></tr></thead>
-                  <tbody>
-                    {cur.channels.map((c) => (
-                      <tr key={c.channel}>
-                        <td>{channelName(c.channel)}{c.commission > 0 && <div className="note show-sm num">−{m(c.commission)} fee</div>}</td>
-                        <td className="r num">{c.orders}</td>
-                        <td className="r num">{m(c.revenue)}</td>
-                        <td className="r num hide-sm">{c.commission ? m(c.commission) : '—'}</td>
-                        <td className="r num">{m(c.net)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                </div>
-              </section>
-            )}
-
-            {insights.length > 0 && (
-              <section className="group" aria-labelledby="insights-h">
-                <h2 id="insights-h" className="group-header">What stands out</h2>
-                <div className="list">
-                  {insights.map((i) => (
-                    <div key={i.id} className={`list-row insight ${i.tone}`}>
-                      <span className="dot" aria-hidden="true" />
-                      <p>{i.text}</p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+            </section>
           </>
         )
       })()}
@@ -247,37 +235,31 @@ export function ReportsPage() {
   )
 }
 
-function Kpi({ label, value, prev, cur }: { label: string; value: string; prev?: number; cur?: number }) {
-  const ch = prev && cur != null && prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null
+function PanelTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
   return (
-    <div className="kpi">
-      <span>{label}</span>
-      <div className="kpi-value">
-        <b>{value}</b>
-        {ch != null && Math.abs(ch) >= 1 && (
-          <span className={`pill ${ch > 0 ? 'good' : 'bad'}`}>{ch > 0 ? '▲' : '▼'} {Math.abs(ch)}%</span>
-        )}
+    <div className="panel-title">
+      <div style={{ minWidth: 0 }}>
+        <h2>{title}</h2>
+        {hint && <p className="num">{hint}</p>}
       </div>
+      {action}
     </div>
   )
 }
 
-function RankTable({ rows, by, m }: { rows: Ranked[]; by: 'qty' | 'revenue'; m: (n: number) => string }) {
-  const max = Math.max(...rows.map((r) => (by === 'qty' ? r.qty : r.revenue)), 1)
+function Kpi({ label, value, prev, cur, vs }: { label: string; value: string; prev?: number; cur?: number; vs?: string }) {
+  const ch = prev && cur != null && prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null
+  const Icon = ch != null && ch < 0 ? TrendingDown : TrendingUp
   return (
-    <table className="rtable">
-      <thead><tr><th>#</th><th>Item</th><th className="barcol" style={{ width: '30%' }} /><th className="r">Sold</th><th className="r">Sales</th></tr></thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={r.id}>
-            <td className="muted num">{i + 1}</td>
-            <td>{r.name}</td>
-            <td className="barcol"><div className="hbar" style={{ width: `${((by === 'qty' ? r.qty : r.revenue) / max) * 100}%` }} /></td>
-            <td className="r num">{r.qty}</td>
-            <td className="r num">{m(r.revenue)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="kpi">
+      <p className="eyebrow">{label}</p>
+      <b className="num">{value}</b>
+      <div className="kpi-foot">
+        {ch != null && (
+          <span className={`pill num ${ch >= 0 ? 'good' : 'down'}`}><Icon size={14} /> {Math.abs(ch)}%</span>
+        )}
+        {ch != null && <span>{vs}</span>}
+      </div>
+    </div>
   )
 }

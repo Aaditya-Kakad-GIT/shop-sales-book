@@ -7,10 +7,11 @@ import type { AppChannel, Shop } from '../lib/types'
 import { appUrl } from '../lib/url'
 import { useSession } from '../state/session'
 import { useShop } from '../state/shop'
+import { QrCode } from 'lucide-react'
 import { Sheet, useSheetDismiss } from './Sheet'
 
 // Shop settings live next to the thing they affect, not on a tab of their own:
-// - name, colour, web address and account: tap the shop name in the header (ShopSheet)
+// - name, web address and account: tap the shop name in the header (ShopSheet)
 // - tables, table ordering and QR codes: top of the Menu tab (TableOrdering); carts switch tables off
 // - Zomato/Swiggy commission and prices: Reports' channel table and the order pad (DeliveryAppsSheet)
 
@@ -58,10 +59,9 @@ function ShopSheetBody() {
   const { save, busy } = useSaveShop()
   const [name, setName] = useState(shop.name)
   const [slug, setSlug] = useState(shop.slug)
-  const [accent, setAccent] = useState(shop.accent)
   const [currency, setCurrency] = useState(shop.currency)
   const [err, setErr] = useState('')
-  const changed = name !== shop.name || slugify(slug) !== shop.slug || accent !== shop.accent || currency !== shop.currency
+  const changed = name !== shop.name || slugify(slug) !== shop.slug || currency !== shop.currency
 
   const submit = async () => {
     setErr('')
@@ -70,7 +70,7 @@ function ShopSheetBody() {
     if (!nm) return setErr('Enter the shop name.')
     if (sl.length < 2) return setErr('The web address needs at least 2 letters or numbers.')
     try {
-      await save({ name: nm, slug: sl, accent, currency: currency.trim() || '₹' }, 'Shop details saved')
+      await save({ name: nm, slug: sl, currency: currency.trim() || '₹' }, 'Shop details saved')
       dismiss()
     } catch (e) {
       setErr((e as Error).message)
@@ -97,10 +97,6 @@ function ShopSheetBody() {
         {slugify(slug) !== shop.slug && <span className="note" style={{ color: 'var(--warn)' }}>Printed QR codes will stop working. Reprint them after saving.</span>}
       </div>
       <div className="row">
-        <div className="field">
-          <label htmlFor="sd-accent">Colour</label>
-          <input id="sd-accent" type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
-        </div>
         <div className="field" style={{ width: 110 }}>
           <label htmlFor="sd-cur">Currency sign</label>
           <input id="sd-cur" className="input" maxLength={4} value={currency} onChange={(e) => setCurrency(e.target.value)} />
@@ -156,45 +152,46 @@ export function TableOrdering() {
   }
 
   return (
-    <section className="group">
-      <h3 className="group-header">Tables</h3>
-      <div className="list">
-        <label className="list-row" style={{ cursor: 'pointer' }}>
-          <span style={{ display: 'grid', gap: 2 }}>
-            <span style={{ fontWeight: 600 }}>This shop has tables</span>
-            <span className="note">{hasTables ? 'Turn off for a cart or a counter-only shop' : 'Off: no table numbers or table QR codes'}</span>
-          </span>
-          <input type="checkbox" className="switch" checked={hasTables} disabled={busy} onChange={(e) => toggleTables(e.target.checked)} />
-        </label>
-        {hasTables && (
-          <>
-            <div className="list-row">
-              <span style={{ fontWeight: 600 }}>Number of tables</span>
-              <div className="qty" aria-label="Number of tables">
-                <button type="button" onClick={() => setTables(shop.table_count - 1)} disabled={busy || shop.table_count <= 1} aria-label="One table less">−</button>
-                <b>{shop.table_count}</b>
-                <button type="button" onClick={() => setTables(shop.table_count + 1)} disabled={busy || shop.table_count >= 200} aria-label="One table more">+</button>
-              </div>
-            </div>
-            <label className="list-row" style={{ cursor: 'pointer' }}>
-              <span style={{ display: 'grid', gap: 2 }}>
-                <span style={{ fontWeight: 600 }}>Customers order from their table</span>
-                <span className="note">They scan the QR code, order, and pay at the counter</span>
-              </span>
-              <input type="checkbox" className="switch" checked={shop.qr_ordering} disabled={busy}
-                onChange={(e) => void save({ qr_ordering: e.target.checked }, e.target.checked ? 'Table ordering is on' : 'Table ordering is off').catch(() => {})} />
-            </label>
-            <div className="list-row">
-              <span className="note">Each table gets its own QR code</span>
-              <span className="row" style={{ flexWrap: 'nowrap' }}>
-                <a className="btn small" href={preview} target="_blank" rel="noreferrer">Preview</a>
-                <Link className="btn small" to="/app/qr">Print QR codes</Link>
-              </span>
-            </div>
-          </>
-        )}
+    <section className="panel" aria-labelledby="tables-h">
+      <div className="qr-head">
+        <span className="ico" aria-hidden="true"><QrCode /></span>
+        <div>
+          <h2 id="tables-h">Table ordering</h2>
+          <p>{hasTables ? 'Guests scan, order, pay at the counter' : 'Off: no tables at this shop'}</p>
+        </div>
       </div>
-      {api.mode === 'demo' && hasTables && <p className="note" style={{ padding: '6px 16px 0' }}>Demo: open Preview, place an order, and come back to this tab to see it arrive.</p>}
+      <label className="setting" style={{ cursor: 'pointer' }}>
+        <span className="t">
+          This shop has tables
+          <span className="note">{hasTables ? 'Turn off for a cart or a counter-only shop' : 'No table numbers or table QR codes'}</span>
+        </span>
+        <input type="checkbox" className="switch" checked={hasTables} disabled={busy} onChange={(e) => toggleTables(e.target.checked)} />
+      </label>
+      {hasTables && (
+        <>
+          <div className="setting">
+            <span className="t">Number of tables</span>
+            <div className="qty" aria-label="Number of tables">
+              <button type="button" onClick={() => setTables(shop.table_count - 1)} disabled={busy || shop.table_count <= 1} aria-label="One table less">−</button>
+              <b className="num">{shop.table_count}</b>
+              <button type="button" onClick={() => setTables(shop.table_count + 1)} disabled={busy || shop.table_count >= 200} aria-label="One table more">+</button>
+            </div>
+          </div>
+          <label className="setting" style={{ cursor: 'pointer' }}>
+            <span className="t">
+              Customers order from their table
+              <span className="note">They scan the QR code, order, and pay at the counter</span>
+            </span>
+            <input type="checkbox" className="switch" checked={shop.qr_ordering} disabled={busy}
+              onChange={(e) => void save({ qr_ordering: e.target.checked }, e.target.checked ? 'Table ordering is on' : 'Table ordering is off').catch(() => {})} />
+          </label>
+          <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+            <a className="btn primary block" href={preview} target="_blank" rel="noreferrer">Preview the guest menu</a>
+            <Link className="btn block" to="/app/qr">Print QR codes</Link>
+          </div>
+          {api.mode === 'demo' && <p className="note" style={{ marginTop: 12 }}>Place an order there, then come back to Orders to see it arrive.</p>}
+        </>
+      )}
     </section>
   )
 }

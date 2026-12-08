@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../../lib/api'
@@ -23,9 +24,6 @@ export function OrderStatus() {
       clearInterval(t)
     }
   }, [id, token])
-  useEffect(() => {
-    if (o) document.documentElement.style.setProperty('--accent', o.shop.accent)
-  }, [o])
 
   if (o === undefined) return <div className="center-page muted">Loading your order…</div>
   if (!o) return <div className="center-page"><div className="card empty">We couldn't find this order. Please ask at the counter.</div></div>
@@ -33,41 +31,52 @@ export function OrderStatus() {
   const paid = o.payment_status === 'paid'
 
   return (
-    <div style={{ paddingBottom: 40 }}>
-      <main className="wrap stack" style={{ maxWidth: 560 }}>
+    <div className="guest-page">
+      <div className="guest-card">
         <header className="cust-hero">
+          <p className="eyebrow">Your order at</p>
           <h1>{o.shop.name}</h1>
-          <span className="where">Table {o.table_no}</span>
+          <span className="where">Table <b className="num">{o.table_no}</b></span>
         </header>
-        <section className="card stack" style={{ gap: 10, textAlign: 'center' }}>
-          {o.status === 'void' ? (
-            <>
-              <h2 className="page-title">Order cancelled</h2>
-              <p className="muted">Please ask at the counter.</p>
-            </>
-          ) : (
-            <>
-              <div className="eyebrow">Order number</div>
-              <div className="receipt-no">#{o.day_no}</div>
-              <p className="headline">
-                {paid ? <span style={{ color: 'var(--good)' }}>Paid. Thank you!</span> : <>Pay <span className="num">{m(o.total)}</span> at the counter</>}
-              </p>
-              <p className="note">{o.seen ? 'The shop has your order.' : 'Sent to the shop.'} Placed at {fmtTime(o.created_at)}.</p>
-            </>
-          )}
-        </section>
-        <section className="card">
-          {o.lines.map((l, i) => (
-            <div className="cline" key={i}>
-              <div className="nm">{l.qty}× {l.name}{describeLine(l) && <small>{describeLine(l)}</small>}</div>
-              <span />
-              <span className="amt num">{m(lineTotal(l))}</span>
+        <div className="guest-body">
+          <section className="stack" style={{ gap: 10, justifyItems: 'center', textAlign: 'center', paddingTop: 12 }}>
+            {o.status === 'void' ? (
+              <>
+                <h2 className="page-title">Order cancelled</h2>
+                <p className="muted">Please ask at the counter.</p>
+              </>
+            ) : (
+              <>
+                <span className="done-badge" aria-hidden="true"><Check /></span>
+                <p className="eyebrow">Order number</p>
+                <div className="receipt-no">#{o.day_no}</div>
+                <h2 style={{ fontSize: '1.5rem' }}>
+                  {paid ? 'Paid. Thank you!' : <>Please pay <span className="num">{m(o.total)}</span> at the counter</>}
+                </h2>
+                <p className="note">{o.seen ? 'The kitchen has your order.' : 'Sent to the counter.'} Placed at {fmtTime(o.created_at)}. We will bring it to table {o.table_no}.</p>
+              </>
+            )}
+          </section>
+          <section className="ticket" style={{ borderRadius: 18, padding: 20 }}>
+            <div className="cart-lines">
+              {o.lines.map((l, i) => (
+                <div className="cline" key={i}>
+                  <div className="top">
+                    <span className="nm">{l.qty}× {l.name}</span>
+                    <span className="leader" />
+                    <span className="amt num">{m(lineTotal(l))}</span>
+                  </div>
+                  {describeLine(l) && <div className="sub">{describeLine(l)}</div>}
+                </div>
+              ))}
             </div>
-          ))}
-          <div className="between" style={{ paddingTop: 10 }}><b>Total</b><b className="num">{m(o.total)}</b></div>
-        </section>
-        <Link className="btn block" to={`/s/${slug}/t/${table ?? o.table_no}`}>Order something else</Link>
-      </main>
+            <div className="tsec" style={{ marginTop: 14 }}>
+              <div className="between"><b>Total</b><b className="num" style={{ fontSize: '1.375rem' }}>{m(o.total)}</b></div>
+            </div>
+          </section>
+          <Link className="btn block" to={`/s/${slug}/t/${table ?? o.table_no}`}>Order something else</Link>
+        </div>
+      </div>
     </div>
   )
 }

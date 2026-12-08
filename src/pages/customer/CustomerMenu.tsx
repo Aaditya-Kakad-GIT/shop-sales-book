@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ItemPicker } from '../../components/ItemPicker'
-import { Sheet } from '../../components/Sheet'
 import { api } from '../../lib/api'
 import { money, plural } from '../../lib/format'
 import { describeLine, fromPrice, lineKey, lineTotal, needsChoice, orderTotal } from '../../lib/pricing'
@@ -22,7 +22,6 @@ export function CustomerMenu() {
     }
   })
   const [picker, setPicker] = useState<Item | null>(null)
-  const [checkout, setCheckout] = useState(false)
   const [name, setName] = useState(() => localStorage.getItem('ssb-customer-name') ?? '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -32,7 +31,6 @@ export function CustomerMenu() {
   }, [slug])
   useEffect(() => {
     if (menu) {
-      document.documentElement.style.setProperty('--accent', menu.shop.accent)
       document.title = `${menu.shop.name} · Menu`
     }
   }, [menu])
@@ -93,92 +91,86 @@ export function CustomerMenu() {
   }
 
   return (
-    <div style={{ paddingBottom: 120 }}>
-      <main className="wrap stack" style={{ maxWidth: 680 }}>
-        <header className="cust-hero">
-          <h1>{menu.shop.name}</h1>
-          <span className="where">{validTable ? `Table ${tableNo}` : 'Menu'}</span>
-        </header>
-        {!menu.shop.qr_ordering && <div className="banner">Ordering from the table is off right now. Please order at the counter.</div>}
-        {menu.shop.qr_ordering && !validTable && <div className="banner">This code doesn't match a table. Please ask at the counter.</div>}
-        {!items.length && <div className="card empty">The menu is being updated. Please order at the counter.</div>}
-        {sections.map(([section, list]) => (
-          <section key={section} className="group">
-            <h2 className="group-header">{section}</h2>
-            <div className="list">
-            {list.map((it) => {
-              const inCart = lines.filter((l) => l.item_id === it.id).reduce((s, l) => s + l.qty, 0)
-              return (
-                <div className="cust-item" key={it.id}>
-                  <div style={{ display: 'grid', gap: 2 }}>
-                    <div className="headline">{it.name}</div>
-                    <div className="note num">
-                      {it.sizes.length ? it.sizes.map((s) => `${s.name} ${m(s.price)}`).join(' · ') : m(fromPrice(it))}
-                    </div>
-                    {it.flavours.length > 0 && <div className="note">{it.flavours.join(' · ')}</div>}
-                  </div>
-                  {canOrder && (
-                    <button type="button" className={`btn small ${inCart ? 'primary' : ''}`} style={{ minWidth: 76 }} onClick={() => tap(it)} aria-label={`Add ${it.name}`}>
-                      {inCart ? `${inCart} added` : 'Add'}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-            </div>
-          </section>
-        ))}
-      </main>
-
-      {canOrder && count > 0 && (
-        <div className="cust-bar">
-          <div className="wrap" style={{ padding: 0, maxWidth: 680 }}>
-            <button type="button" className="btn primary block" style={{ minHeight: 52, fontSize: '1.0625rem' }} onClick={() => setCheckout(true)}>
-              View order · {plural(count, 'item')} · <span className="num">{m(total)}</span>
-            </button>
-          </div>
+    <div className="guest-page">
+      {api.mode === 'demo' && (
+        <div className="guest-top">
+          <Link to="/app/menu" className="back-link"><ArrowLeft /> Back to the sales book</Link>
+          <span className="eyebrow">Guest view preview</span>
         </div>
       )}
+      <div className="guest-card">
+        <header className="cust-hero">
+          <p className="eyebrow">Welcome to</p>
+          <h1>{menu.shop.name}</h1>
+          {validTable && <span className="where">You are at table <b className="num">{tableNo}</b></span>}
+        </header>
+
+        <div className="guest-body">
+          {!menu.shop.qr_ordering && <div className="banner">Ordering from the table is off right now. Please order at the counter.</div>}
+          {menu.shop.qr_ordering && !validTable && <div className="banner">This code doesn't match a table. Please ask at the counter.</div>}
+          {!items.length && <div className="card empty">The menu is being updated. Please order at the counter.</div>}
+          {sections.map(([section, list]) => (
+            <section key={section}>
+              <h2>{section}</h2>
+              <ul className="guest-list">
+                {list.map((it) => {
+                  const inCart = lines.filter((l) => l.item_id === it.id).reduce((s, l) => s + l.qty, 0)
+                  const tag = it.sizes.length ? `${it.sizes.length} sizes` : it.flavours.length ? `${it.flavours.length} flavours` : it.addon_ids.length ? '+ extras' : ''
+                  return (
+                    <li className="cust-item" key={it.id}>
+                      <div style={{ minWidth: 0 }}>
+                        <p className="nm">{it.name}</p>
+                        <p className="note num">{it.sizes.length ? 'from ' : ''}{m(fromPrice(it))}{tag ? ` · ${tag}` : ''}</p>
+                      </div>
+                      {canOrder && (
+                        <button type="button" className={`add-btn ${inCart ? 'on' : ''}`} onClick={() => tap(it)} aria-label={`Add ${it.name}`}>
+                          {inCart ? `${inCart} added` : 'Add'}
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        {canOrder && count > 0 && (
+          <div className="ticket cust-bar">
+            <div className="cart-lines">
+              {lines.map((l, i) => (
+                <div className="cline-row" key={lineKey(l)}>
+                  <div className="grow">
+                    <p style={{ fontWeight: 500 }}>{l.name}</p>
+                    {describeLine(l) && <p className="note" style={{ color: 'var(--ticket-muted)' }}>{describeLine(l)}</p>}
+                  </div>
+                  <div className="qty">
+                    <button type="button" onClick={() => setQty(i, -1)} aria-label={`One less ${l.name}`}>−</button>
+                    <b>{l.qty}</b>
+                    <button type="button" onClick={() => setQty(i, 1)} aria-label={`One more ${l.name}`}>+</button>
+                  </div>
+                  <span className="amt num">{m(lineTotal(l))}</span>
+                </div>
+              ))}
+            </div>
+            <div className="field" style={{ marginBottom: 10 }}>
+              <label htmlFor="c-name" className="eyebrow" style={{ color: 'var(--ticket-muted)' }}>Your name</label>
+              <input id="c-name" className="input" style={{ background: 'transparent', borderColor: 'var(--ticket-rule)' }} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="So we can call you" />
+            </div>
+            <p className="form-err" role="alert">{err}</p>
+            <button type="button" className="btn primary block num" style={{ minHeight: 52 }} onClick={() => void place()} disabled={busy || !lines.length}>
+              {busy ? 'Sending…' : `Send ${plural(count, 'item')} to the counter · ${m(total)}`}
+            </button>
+            <p className="note" style={{ marginTop: 10, textAlign: 'center', color: 'var(--ticket-muted)' }}>Pay at the counter, by cash or UPI.</p>
+          </div>
+        )}
+      </div>
 
       {picker && (
         <ItemPicker item={picker} currency={cy}
           addons={picker.addon_ids.map((id) => addonsById.get(id)).filter((a): a is Item => !!a)}
           onClose={() => setPicker(null)}
           onAdd={(l) => { add(l); setPicker(null) }} />
-      )}
-
-      {checkout && (
-        <Sheet title="Your order" onClose={() => setCheckout(false)}>
-          <div className="between">
-            <h2>Your order · Table {tableNo}</h2>
-            <button type="button" className="btn ghost small" onClick={() => setCheckout(false)} data-skip-focus>Add more</button>
-          </div>
-          <div className="cart-lines">
-            {lines.map((l, i) => (
-              <div className="cline" key={lineKey(l)}>
-                <div className="nm">{l.name}{describeLine(l) && <small>{describeLine(l)}</small>}</div>
-                <div className="qty">
-                  <button type="button" onClick={() => setQty(i, -1)} aria-label={`One less ${l.name}`}>−</button>
-                  <b>{l.qty}</b>
-                  <button type="button" onClick={() => setQty(i, 1)} aria-label={`One more ${l.name}`}>+</button>
-                </div>
-                <span className="amt num">{m(lineTotal(l))}</span>
-              </div>
-            ))}
-          </div>
-          <div className="between"><b>Total</b><b className="num cart-total">{m(total)}</b></div>
-          <div className="field">
-            <label htmlFor="c-name">Your name</label>
-            <input id="c-name" className="input" maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="So we can call you" />
-          </div>
-          <div className="banner quiet">
-            <span>Pay at the counter, by cash or UPI, when your order is ready.</span>
-          </div>
-          <p className="form-err" role="alert">{err}</p>
-          <button type="button" className="btn primary block" style={{ minHeight: 52 }} onClick={() => void place()} disabled={busy || !lines.length}>
-            {busy ? 'Placing order…' : `Place order · ${m(total)}`}
-          </button>
-        </Sheet>
       )}
     </div>
   )
