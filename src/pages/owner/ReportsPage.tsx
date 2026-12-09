@@ -1,6 +1,10 @@
-import { Download, TrendingDown, TrendingUp } from 'lucide-react'
+import { ChevronRight, Download, TrendingDown, TrendingUp } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type React from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ExpandPage } from '../../components/Expand'
 import { StandOut } from '../../components/StandOut'
+import { DETAILS, isDetail, ReportDetail, type DetailId } from './ReportDetail'
 import { DeliveryAppsSheet } from '../../components/ShopSettings'
 import { api } from '../../lib/api'
 import { addDays, fmtDay, fmtHour, fmtHourRange, istDay, money, plural } from '../../lib/format'
@@ -9,7 +13,30 @@ import { channelName, isAppChannel, type Order } from '../../lib/types'
 import { LOOKBACK, useShop } from '../../state/shop'
 
 export function ReportsPage() {
-  const { shop, orders: live, log, toast } = useShop()
+  const { shop, items: menu, orders: live, log, toast } = useShop()
+  const { view } = useParams()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const active: DetailId | null = isDetail(view) ? view : null
+  const [shown, setShown] = useState<DetailId | null>(active)
+  if (active && active !== shown) setShown(active)
+  const openView = (id: DetailId) => {
+    log('report_opened', { view: id, range })
+    nav(`/app/reports/${id}`, { state: { fromReports: true } })
+  }
+  const closeView = () => {
+    if ((loc.state as { fromReports?: boolean } | null)?.fromReports) nav(-1)
+    else nav('/app/reports', { replace: true })
+  }
+  /** The whole card opens its page; buttons inside the card keep doing their own thing. */
+  const card = (id: DetailId) => ({
+    'data-expand': id,
+    onClick: (e: React.MouseEvent) => {
+      const t = e.target as HTMLElement
+      if (t.closest('button, a, input, select, label') && !t.closest('.panel-open')) return
+      openView(id)
+    },
+  })
   const [range, setRange] = useState<RangeId>(() => (localStorage.getItem('ssb-range') as RangeId) || '7')
   const [fetched, setFetched] = useState<{ key: string; orders: Order[] } | null>(null)
   const [sortBy, setSortBy] = useState<'qty' | 'revenue'>('qty')
@@ -63,6 +90,18 @@ export function ReportsPage() {
     log('csv_downloaded', { range })
   }
 
+  const glance = (cur: NonNullable<typeof data>['cur']): { label: string; value: string; note: string; view: DetailId }[] => {
+    const peak = cur.hours.reduce((a, h, i) => (h.orders > cur.hours[a].orders ? i : a), 0)
+    const t = cur.daily.find((d) => d.day === today)
+    const pct = (a: number, b2: number) => (b2 ? Math.round((a / b2) * 100) : 0)
+    return [
+      { label: 'Items per order', value: (cur.orders ? cur.itemsSold / cur.orders : 0).toFixed(1), note: `${pct(cur.basket[0], cur.orders)}% are one item`, view: 'orders' },
+      { label: 'With an extra', value: `${pct(cur.withExtras.orders, cur.orders)}%`, note: `of orders · ${m(cur.addonRevenue)}`, view: 'avg' },
+      { label: 'Busiest hour', value: fmtHour(peak), note: `${pct(cur.hours[peak].orders, cur.orders)}% of orders`, view: 'hours' },
+      ...(t ? [{ label: 'Cash today', value: m(t.cash), note: `UPI ${m(t.upi)}`, view: 'payments' as DetailId }] : []),
+      { label: 'Voided', value: String(cur.voids.orders), note: cur.voids.orders ? m(cur.voids.value) : 'none', view: 'orders' },
+    ]
+  }
   const span = range === 'today' ? 'today' : range === 'month' ? 'this month' : range === 'all' ? 'all time' : `the last ${range} days`
   const periodWord = range === 'today' ? 'day' : range === '7' ? 'week' : range === 'all' ? 'stretch' : 'month'
   const fees = shop.channels
@@ -97,11 +136,11 @@ export function ReportsPage() {
         return (
           <>
             <div className="kpis">
-              <Kpi label="Sales" value={m(cur.revenue)} prev={prev?.revenue} cur={cur.revenue} vs={vs} />
-              <Kpi label="Orders" value={cur.orders.toLocaleString('en-IN')} prev={prev?.orders} cur={cur.orders} vs={vs} />
-              <Kpi label="Average order" value={m(cur.avg)} prev={prev?.avg} cur={cur.avg} vs={vs} />
-              <div className="kpi keep">
-                <p className="eyebrow">You keep</p>
+              <Kpi label="Sales" value={m(cur.revenue)} prev={prev?.revenue} cur={cur.revenue} vs={vs} card={card('sales')} />
+              <Kpi label="Orders" value={cur.orders.toLocaleString('en-IN')} prev={prev?.orders} cur={cur.orders} vs={vs} card={card('orders')} />
+              <Kpi label="Average order" value={m(cur.avg)} prev={prev?.avg} cur={cur.avg} vs={vs} card={card('avg')} />
+              <div className="kpi keep expandable" {...card('keep')}>
+                <button type="button" className="panel-open eyebrow">You keep <ChevronRight /></button>
                 <b className="num">{m(cur.net)}</b>
                 <p className="kpi-foot num">
                   {cur.commission > 0 ? `after ${m(cur.commission)} delivery app commission`
@@ -111,11 +150,22 @@ export function ReportsPage() {
               </div>
             </div>
 
+            <p className="note" style={{ marginTop: -8 }}>Tap any card to open it in full.</p>
+            <div className="glance">
+              {glance(cur).map((g) => (
+                <button key={g.label} type="button" className="glance-item" onClick={() => openView(g.view)}>
+                  <span className="eyebrow">{g.label}</span>
+                  <b className="num">{g.value}</b>
+                  <span className="num">{g.note}</span>
+                </button>
+              ))}
+            </div>
+
             <StandOut cur={cur} prev={prev} span={span} spanBefore={b.label} periodWord={periodWord} today={today} currency={shop.currency} />
 
             {cur.dayCount > 1 && cur.daily.length > 1 && cur.daily.length <= 62 && (
-              <section className="panel">
-                <PanelTitle title="Sales by day" hint={best.revenue > 0 ? `Best day: ${fmtDay(best.day, { weekday: 'long', day: 'numeric', month: 'short' })} · ${m(best.revenue)}` : 'No sales in this period yet'} />
+              <section className="panel expandable" {...card('sales')}>
+                <PanelTitle open title="Sales by day" hint={best.revenue > 0 ? `Best day: ${fmtDay(best.day, { weekday: 'long', day: 'numeric', month: 'short' })} · ${m(best.revenue)}` : 'No sales in this period yet'} />
                 <div className="cols" role="img" aria-label="Sales by day">
                   {cur.daily.map((d, i) => {
                     const isToday = d.day === today
@@ -139,8 +189,9 @@ export function ReportsPage() {
             )}
 
             <div className="two">
-              <section className="panel">
+              <section className="panel expandable" {...card('items')}>
                 <PanelTitle
+                  open
                   title="Best sellers"
                   hint="Extras are counted separately"
                   action={
@@ -168,8 +219,8 @@ export function ReportsPage() {
               </section>
 
               <div className="stack">
-                <section className="panel">
-                  <PanelTitle title="Busy hours" hint={`Busiest: ${fmtHourRange(peak)} · ${Math.round((hourMax / cur.orders) * 100)}% of orders`} />
+                <section className="panel expandable" {...card('hours')}>
+                  <PanelTitle open title="Busy hours" hint={`Busiest: ${fmtHourRange(peak)} · ${Math.round((hourMax / cur.orders) * 100)}% of orders`} />
                   <div className="cols short" role="img" aria-label="Orders by hour">
                     {cur.hours.slice(hourFirst, hourLast + 1).map((h, i) => {
                       const hr = hourFirst + i
@@ -183,8 +234,8 @@ export function ReportsPage() {
                   </div>
                 </section>
 
-                <section className="panel">
-                  <PanelTitle title="Paid at the shop" hint="Counter, table and phone orders" />
+                <section className="panel expandable" {...card('payments')}>
+                  <PanelTitle open title="Paid at the shop" hint="Counter, table and phone orders" />
                   <div className="tiles2">
                     <div className="mini"><span className="eyebrow">Cash</span><b className="num">{m(cur.payments.cash)}</b><span className="num">{plural(cur.payments.cashOrders, 'order')}</span></div>
                     <div className="mini"><span className="eyebrow">UPI</span><b className="num">{m(cur.payments.upi)}</b><span className="num">{plural(cur.payments.upiOrders, 'order')}</span></div>
@@ -204,8 +255,9 @@ export function ReportsPage() {
               </div>
             </div>
 
-            <section className="panel">
+            <section className="panel expandable" {...card('channels')}>
               <PanelTitle
+                open
                 title="Where orders came from"
                 hint={feeHint ? `${feeHint} of each order` : 'Set the delivery app commission to see what you keep'}
                 action={<button type="button" className="btn small" onClick={() => setAppsOpen(true)}>App commission</button>}
@@ -230,16 +282,35 @@ export function ReportsPage() {
           </>
         )
       })()}
+      {shown && data && data.cur.orders > 0 && (
+        <ExpandPage
+          key={shown}
+          id={shown}
+          title={DETAILS[shown]}
+          eyebrow={`${RANGES.find((r) => r.id === range)?.label ?? ''} · ${fmtDay(b.from, { day: 'numeric', month: 'short' })}${b.from !== b.to ? ` to ${fmtDay(b.to, { day: 'numeric', month: 'short' })}` : ''}`}
+          closing={active !== shown}
+          onClose={closeView}
+          onClosed={() => setShown(null)}
+          toolbar={
+            <div className="chips scroll" role="group" aria-label="Period">
+              {RANGES.map((r) => <button key={r.id} type="button" className="chip sm" aria-pressed={range === r.id} onClick={() => setRange(r.id)}>{r.label}</button>)}
+            </div>
+          }
+        >
+          <ReportDetail view={shown} cur={data.cur} prev={data.prev} vsLabel={b.label} today={today} currency={shop.currency}
+            menu={menu} fees={{ zomato: shop.channels.zomato.fee, swiggy: shop.channels.swiggy.fee }} onSetFees={() => setAppsOpen(true)} />
+        </ExpandPage>
+      )}
       {appsOpen && <DeliveryAppsSheet onClose={() => setAppsOpen(false)} />}
     </div>
   )
 }
 
-function PanelTitle({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+function PanelTitle({ title, hint, action, open }: { title: string; hint?: string; action?: ReactNode; open?: boolean }) {
   return (
     <div className="panel-title">
       <div style={{ minWidth: 0 }}>
-        <h2>{title}</h2>
+        {open ? <h2><button type="button" className="panel-open">{title} <ChevronRight /></button></h2> : <h2>{title}</h2>}
         {hint && <p className="num">{hint}</p>}
       </div>
       {action}
@@ -247,18 +318,18 @@ function PanelTitle({ title, hint, action }: { title: string; hint?: string; act
   )
 }
 
-function Kpi({ label, value, prev, cur, vs }: { label: string; value: string; prev?: number; cur?: number; vs?: string }) {
+function Kpi({ label, value, prev, cur, vs, card }: { label: string; value: string; prev?: number; cur?: number; vs?: string; card: { 'data-expand': string; onClick: (e: React.MouseEvent) => void } }) {
   const ch = prev && cur != null && prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null
   const Icon = ch != null && ch < 0 ? TrendingDown : TrendingUp
   return (
-    <div className="kpi">
-      <p className="eyebrow">{label}</p>
+    <div className="kpi expandable" {...card}>
+      <button type="button" className="panel-open eyebrow">{label} <ChevronRight /></button>
       <b className="num">{value}</b>
       <div className="kpi-foot">
         {ch != null && (
           <span className={`pill num ${ch >= 0 ? 'good' : 'down'}`}><Icon size={14} /> {Math.abs(ch)}%</span>
         )}
-        {ch != null && <span>{vs}</span>}
+        {ch != null && <span className="hide-sm">{vs}</span>}
       </div>
     </div>
   )

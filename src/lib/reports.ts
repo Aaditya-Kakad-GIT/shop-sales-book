@@ -63,7 +63,35 @@ export interface Report {
   hours: { orders: number; revenue: number }[] // 24
   weekdays: { orders: number; revenue: number; days: number }[] // 7, Sunday first
   payments: { cash: number; upi: number; pending: number; cashOrders: number; upiOrders: number; pendingOrders: number }
-  daily: { day: string; revenue: number; orders: number }[]
+  daily: DayRow[]
+  /** units sold (add-ons not counted) */
+  itemsSold: number
+  /** orders with 1, 2, 3 and 4+ units */
+  basket: [number, number, number, number]
+  /** orders that had at least one extra */
+  withExtras: { orders: number; revenue: number }
+  voids: { orders: number; value: number }
+  tables: { table: number; orders: number; revenue: number }[]
+  /** items most often in the same order */
+  pairs: { a: string; b: string; orders: number }[]
+  /** orders by weekday (Sunday first) and hour */
+  grid: number[][]
+  itemStats: Record<string, ItemStat>
+}
+export interface DayRow {
+  day: string
+  revenue: number
+  orders: number
+  cash: number
+  upi: number
+  app: number
+  pending: number
+}
+export interface ItemStat {
+  hours: number[] // units per hour of day
+  days: Record<string, number> // units per day
+  variants: { name: string; qty: number }[]
+  withExtras: number // units sold with at least one extra
 }
 
 export function buildReport(all: Order[], from: string, to: string): Report {
@@ -75,10 +103,24 @@ export function buildReport(all: Order[], from: string, to: string): Report {
   const dayCount = daysBetween(from, to) + 1
   const weekdays = Array.from({ length: 7 }, () => ({ orders: 0, revenue: 0, days: 0 }))
   for (let i = 0; i < dayCount; i++) weekdays[weekdayOf(addDays(from, i))].days++
-  const daily = new Map<string, { day: string; revenue: number; orders: number }>()
+  const daily = new Map<string, DayRow>()
   for (let i = 0; i < dayCount && dayCount <= 400; i++) {
     const d = addDays(from, i)
-    daily.set(d, { day: d, revenue: 0, orders: 0 })
+    daily.set(d, { day: d, revenue: 0, orders: 0, cash: 0, upi: 0, app: 0, pending: 0 })
+  }
+  const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
+  const basket: [number, number, number, number] = [0, 0, 0, 0]
+  const withExtras = { orders: 0, revenue: 0 }
+  const tables = new Map<number, { table: number; orders: number; revenue: number }>()
+  const pairs = new Map<string, { a: string; b: string; orders: number }>()
+  const stats = new Map<string, { hours: number[]; days: Record<string, number>; variants: Map<string, number>; withExtras: number }>()
+  let itemsSold = 0
+  const voids = { orders: 0, value: 0 }
+  for (const o of all) {
+    if (o.status === 'void' && o.day >= from && o.day <= to) {
+      voids.orders++
+      voids.value += Number(o.total) || 0
+    }
   }
   const payments = { cash: 0, upi: 0, pending: 0, cashOrders: 0, upiOrders: 0, pendingOrders: 0 }
   let revenue = 0
@@ -105,7 +147,9 @@ export function buildReport(all: Order[], from: string, to: string): Report {
     c.net += total - fee
     channels.set(o.channel, c)
 
-    const h = hours[istHour(o.created_at)]
+    const hour = istHour(o.created_at)
+    const h = hours[hour]
+    grid[weekdayOf(o.day)][hour]++
     h.orders++
     h.revenue += total
     const w = weekdays[weekdayOf(o.day)]
@@ -115,7 +159,32 @@ export function buildReport(all: Order[], from: string, to: string): Report {
     if (d) {
       d.orders++
       d.revenue += total
+      if (isAppChannel(o.channel)) d.app += total
+      else if (o.payment_status === 'pending') d.pending += total
+      else if (o.payment_method === 'upi') d.upi += total
+      else d.cash += total
     }
+    if (o.table_no != null) {
+      const t = tables.get(o.table_no) ?? { table: o.table_no, orders: 0, revenue: 0 }
+      t.orders++
+      t.revenue += total
+      tables.set(o.table_no, t)
+    }
+    const units = o.lines.reduce((n, l) => n + l.qty, 0)
+    itemsSold += units
+    basket[Math.min(3, Math.max(1, units) - 1)]++
+    if (o.lines.some((l) => l.addons.length)) {
+      withExtras.orders++
+      withExtras.revenue += total
+    }
+    const names = [...new Map(o.lines.map((l) => [l.item_id, l.name])).values()].sort()
+    for (let i = 0; i < names.length; i++)
+      for (let j = i + 1; j < names.length; j++) {
+        const k = names[i] + '\u0000' + names[j]
+        const p = pairs.get(k) ?? { a: names[i], b: names[j], orders: 0 }
+        p.orders++
+        pairs.set(k, p)
+      }
 
     if (!isAppChannel(o.channel)) {
       if (o.payment_status === 'pending') {
@@ -132,6 +201,13 @@ export function buildReport(all: Order[], from: string, to: string): Report {
 
     for (const l of o.lines) {
       bump(items, l.item_id, l.name, l.qty, l.price * l.qty)
+      const st = stats.get(l.item_id) ?? { hours: Array<number>(24).fill(0), days: {}, variants: new Map<string, number>(), withExtras: 0 }
+      st.hours[hour] += l.qty
+      st.days[o.day] = (st.days[o.day] ?? 0) + l.qty
+      const v = [l.size, l.flavour].filter(Boolean).join(', ')
+      if (v) st.variants.set(v, (st.variants.get(v) ?? 0) + l.qty)
+      if (l.addons.length) st.withExtras += l.qty
+      stats.set(l.item_id, st)
       for (const a of l.addons) {
         bump(addons, a.id, a.name, l.qty, a.price * l.qty)
         addonRevenue += a.price * l.qty
@@ -162,7 +238,22 @@ export function buildReport(all: Order[], from: string, to: string): Report {
     hours,
     weekdays,
     payments,
-    daily: [...daily.values()],
+    daily: [...daily.values()].map((d) => ({ ...d, revenue: round2(d.revenue), cash: round2(d.cash), upi: round2(d.upi), app: round2(d.app), pending: round2(d.pending) })),
+    itemsSold,
+    basket,
+    withExtras: { orders: withExtras.orders, revenue: round2(withExtras.revenue) },
+    voids: { orders: voids.orders, value: round2(voids.value) },
+    tables: [...tables.values()].sort((a, b) => a.table - b.table).map((t) => ({ ...t, revenue: round2(t.revenue) })),
+    pairs: [...pairs.values()].filter((p) => p.orders > 1).sort((a, b) => b.orders - a.orders).slice(0, 8),
+    grid,
+    itemStats: Object.fromEntries(
+      [...stats.entries()].map(([id, st]) => [id, {
+        hours: st.hours,
+        days: st.days,
+        variants: [...st.variants.entries()].map(([name, qty]) => ({ name, qty })).sort((a, b) => b.qty - a.qty),
+        withExtras: st.withExtras,
+      }]),
+    ),
   }
 }
 

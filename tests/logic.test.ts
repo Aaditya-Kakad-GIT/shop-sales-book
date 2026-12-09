@@ -93,6 +93,27 @@ describe('reports', () => {
     expect(buildInsights(r, null, '', menu)).toEqual([])
   })
 
+  it('adds up the deeper numbers the full pages use', () => {
+    const b = rangeBounds('30', today, null)
+    const r = buildReport(orders, b.from, b.to)
+    const placed = orders.filter((o) => o.status === 'placed' && o.day >= b.from && o.day <= b.to)
+    // every order lands in exactly one basket size, one weekday-hour cell, and one payment column
+    expect(r.basket.reduce((s, n) => s + n, 0)).toBe(r.orders)
+    expect(r.grid.flat().reduce((s, n) => s + n, 0)).toBe(r.orders)
+    for (const d of r.daily) expect(Math.round(d.cash + d.upi + d.app + d.pending)).toBe(Math.round(d.revenue))
+    expect(r.itemsSold).toBe(placed.reduce((s, o) => s + o.lines.reduce((n, l) => n + l.qty, 0), 0))
+    // voids are counted apart, never in sales
+    const voided = orders.filter((o) => o.status === 'void' && o.day >= b.from && o.day <= b.to)
+    expect(r.voids.orders).toBe(voided.length)
+    // per-item stats match the ranking
+    for (const it of r.items) {
+      const st = r.itemStats[it.id]
+      expect(st.hours.reduce((s, n) => s + n, 0)).toBe(it.qty)
+      expect(Object.values(st.days).reduce((s, n) => s + n, 0)).toBe(it.qty)
+    }
+    expect(r.pairs.every((p) => p.a < p.b && p.orders > 1)).toBe(true)
+  })
+
   it('exports CSV with quoting', () => {
     const o: Order = { ...orders[0], customer_name: 'A, "B"' }
     expect(ordersToCsv([o]).split('\n')[1]).toContain('"A, ""B"""')

@@ -56,7 +56,7 @@ export default function App() {
           <Route path="/setup" element={<Setup />} />
           <Route path="/app" element={<OwnerRoot />}>
             <Route index element={<RecordPage />} />
-            <Route path="reports" element={<ReportsPage />} />
+            <Route path="reports/:view?" element={<ReportsPage />} />
             <Route path="menu" element={<MenuPage />} />
             <Route path="shop" element={<Navigate to="/app" replace />} />
             <Route path="qr" element={<QrPrintPage />} />
